@@ -6,6 +6,7 @@ A live system monitor in Orca's right sidebar: CPU cores, memory, network, disk,
 
 - **All** shows every section in one scroll. Each section also has its own tab, where its graphs fill the whole panel.
 - **CPU** shows a bar per core on All and a graph per core on its page. Apple silicon and hybrid Intel cores are labeled P and E.
+- **Energy** shows how many watts the whole computer is drawing, labelled "from battery" or "from adapter", with the last 30 minutes as a graph. macOS reports a new figure about once a minute. Below it, apps are ranked by energy impact, which is a score and not watts. Computers that report no power figure show the battery level instead.
 - **Processes** can be filtered and sorted, and loads more rows as you scroll, so you can reach every process. To quit one, hover its row and press ×. It asks first, and it refuses Orca itself and system processes.
 - **What is this?** (right-click a process) sends a question about that process to one of your running agents, so it can explain what the process is.
 - **Settings** (the gear) groups everything below. **Reset to defaults** puts them all back.
@@ -43,7 +44,7 @@ Hogs and leaks need about 5 and 10 minutes of samples. Orca and its helpers, sys
 
 ## Settings
 
-- **Graphs**: style (Smooth or Pixel), line style (Line + fill, Line or Bars, for Smooth graphs), color (Heat, or Theme to recolor everything, including the health strip, from your theme's primary color to its destructive color), gridlines on or off, history (1m, 5m, 15m, 1h, 6h or 24h), time labels (Relative, like "5m ago", or Clock, like "14:05"), record in background (keeps long history filling while the panel is closed), and refresh (a stepper from 100ms to 10s, also in the footer). Pixel draws every graph, bar and the health level blocks as braille dots. Fast refresh uses more CPU.
+- **Graphs**: style (Smooth or Pixel), line style (Line + fill, Line or Bars, for Smooth graphs), color (Heat, or Theme to recolor everything, including the health strip, from your theme's primary color to its destructive color), gridlines on or off, history (1m, 5m, 15m, 1h, 6h or 24h), time labels (Relative, like "5m ago", or Clock, like "14:05"), record in background (keeps long history filling while the panel is closed), and refresh (a stepper from 100ms to 10s; the pill in the footer steps through 1s, 2s, 5s, 10s and 0.5s). Pixel draws every graph, bar and the health level blocks as braille dots. Fast refresh uses more CPU.
 - **Cleanup**: open cleanup terminal (switch to the agent's terminal when a cleanup starts), and the cleanup agent (Claude, Codex or Grok).
 - **Health**: the health strip on or off (it still shows at Strained or Critical), the memory alert on or off, and **Critical at**, the memory percent that puts the Critical warning in Orca's footer. It defaults to 95% and can be set from 70% to 99%. The memory alert only hides the pop-up inside the panel; the macOS notification still appears once memory is at that percent and pressure or swap says it is getting worse.
 - **Processes**: default sort (CPU, Memory or Name), and pulse on change, which flashes numbers that jump.
@@ -75,7 +76,7 @@ It makes no network connections and keeps its settings only in your copy of Orca
 | Disk | space and read/write | space and read/write | space |
 | GPU | Apple GPU | NVIDIA (`nvidia-smi`) or AMD | not shown |
 | Processes | yes | yes | yes, through PowerShell |
-| Energy and battery | energy impact, sleep blockers, battery | battery | battery |
+| Energy and battery | watts (laptops), energy impact, sleep blockers, battery | watts while on battery, battery | battery |
 | Packets and disk operations | yes | yes | packets only |
 
 ## Process columns

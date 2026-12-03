@@ -13,7 +13,7 @@
     { key: 'gpu', label: 'GPU', long: '% GPU', width: 46, cls: 'n', show: function (p) { return F.fixed(p.gpu, 1) } },
     { key: 'gpuTime', label: 'GPU Time', width: 68, cls: 'n', show: function (p) { return F.duration(p.gpuTime) } },
     { key: 'ports', label: 'Ports', width: 54, cls: 'n', show: function (p) { return F.count(p.ports) } },
-    { key: 'power', label: 'Energy', long: 'Energy Impact', width: 54, cls: 'n', show: function (p) { return F.fixed(p.power, 1) } },
+    { key: 'power', label: 'Impact', long: 'Energy Impact', width: 54, cls: 'n', show: function (p) { return F.fixed(p.power, 1) } },
     { key: 'sleep', label: 'Sleep', long: 'Preventing Sleep', width: 48, cls: 'n', show: function (p) { return p.sleep === undefined ? '–' : p.sleep ? 'Yes' : 'No' } },
     { key: 'diskWrite', label: 'Written', long: 'Bytes Written', width: 64, cls: 'n', show: function (p) { return F.bytes(p.diskWrite) } },
     { key: 'diskRead', label: 'Read', long: 'Bytes Read', width: 64, cls: 'n', show: function (p) { return F.bytes(p.diskRead) } },

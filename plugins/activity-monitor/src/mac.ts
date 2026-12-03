@@ -1,6 +1,6 @@
 import os from 'node:os'
 import { background, osMemory, signalQuit, type Deps, type Provider } from './deps.ts'
-import { parseAssertions, parseDiskOps, parseGpuClients, parseNetstatPackets, parseNettop, parsePmsetBatt, parseTop, type Extra } from './details.ts'
+import { parseAssertions, parseDiskOps, parseGpuClients, parseNetstatPackets, parseNettop, parsePmsetBatt, parsePowerTelemetry, parseTop, type Extra, type PowerBox } from './details.ts'
 import {
   memoryFrom,
   parseDiskBytes,
@@ -28,6 +28,7 @@ export function createMac(d: Deps): Provider {
     return { iface, name: iface ? parsePorts(ports ?? '')[iface] ?? iface : null }
   }, () => 15000)
   const battery = background(async () => parsePmsetBatt((await d.run('pmset', ['-g', 'batt'])) ?? ''), () => 15000)
+  const power = background<PowerBox>(async () => ({ power: parsePowerTelemetry((await d.run('ioreg', ['-rn', 'AppleSmartBattery'])) ?? '') }), () => 30000)
   const sockets = background(async () => {
     const out = await d.run('nettop', ['-P', '-L', '1', '-x', '-J', 'bytes_in,bytes_out'])
     return out ? parseNettop(out) : null
@@ -57,10 +58,9 @@ export function createMac(d: Deps): Provider {
     },
     async read() {
       const link = await route.ready()
-      const [vm, swap, pressure, netstat, gpuText, diskText] = await Promise.all([
+      const [vm, kernel, netstat, gpuText, diskText] = await Promise.all([
         d.run('vm_stat', []),
-        d.run('sysctl', ['vm.swapusage']),
-        d.run('sysctl', ['-n', 'kern.memorystatus_vm_pressure_level']),
+        d.run('sysctl', ['vm.swapusage', 'kern.memorystatus_vm_pressure_level'], { anyExit: true }),
         d.run('netstat', ['-ibn']),
         d.run('ioreg', ['-r', '-d', '1', '-c', 'IOAccelerator']),
         d.run('ioreg', ['-r', '-c', 'IOBlockStorageDriver', '-w0'])
@@ -69,17 +69,20 @@ export function createMac(d: Deps): Provider {
       const direct = iface ? parseNetstat(netstat ?? '', iface) : null
       const counters = direct ?? parseNetstat(netstat ?? '', null)
       const gpu = parseGpu(gpuText ?? '')
+      const swap = kernel && /vm\.swapusage/.test(kernel) ? kernel : null
+      const pressure = /kern\.memorystatus_vm_pressure_level:\s*(\d+)/.exec(kernel ?? '')?.[1] ?? null
       return {
         memory: vm ? memoryFrom(parseVmStat(vm), os.totalmem()) : osMemory(),
         swap: swap ? parseSwap(swap).used : null,
         swapTotal: swap ? parseSwap(swap).total : null,
-        pressure: pressure && pressure.trim() ? pressureName(Number(pressure) || 1) : null,
+        pressure: pressure ? pressureName(Number(pressure) || 1) : null,
         net: counters ? { ...counters, iface: direct ? iface : null, name: direct ? link?.name ?? null : null } : null,
         disk: parseDiskBytes(diskText ?? ''),
         gpu: gpu.utilization === null ? null : { utilization: gpu.utilization, model: gpu.model ?? '' },
         packets: parseNetstatPackets(netstat ?? '', direct ? iface : null),
         ops: parseDiskOps(diskText ?? ''),
-        battery: battery.peek()
+        battery: battery.peek(),
+        power: power.peek()?.power ?? null
       }
     },
     async procs() {
@@ -87,7 +90,7 @@ export function createMac(d: Deps): Provider {
       const list = out ? parsePs(out) : []
       return list.length ? list : null
     },
-    async details(energy) {
+    async details(energy, wantSockets = true) {
       const topArgs = energy ? ['-l', '2', '-s', '1', '-stats', TOP_STATS] : ['-l', '1', '-s', '0', '-stats', TOP_STATS]
       const [topText, gpuText, assertions] = await Promise.all([
         d.run('top', topArgs),
@@ -99,7 +102,7 @@ export function createMac(d: Deps): Provider {
       const now = Date.now()
       const gpuNow = parseGpuClients(gpuText ?? '')
       const seconds = gpuAt ? (now - gpuAt) / 1000 : 0
-      const net = sockets.peek()
+      const net = wantSockets ? sockets.peek() : null
       const awake = parseAssertions(assertions ?? '')
       const rows = new Map<number, Extra>()
       const pids = new Set([...top.rows.keys(), ...gpuNow.keys()])

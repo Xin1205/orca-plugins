@@ -58,6 +58,7 @@
     return m ? m + ':' + (s < 10 ? '0' : '') + s.toFixed(2) : s.toFixed(2)
   }
   function gb(v) { return missing(v) ? '–' : (v / GiB).toFixed(2) + ' GB' }
+  function watts(v) { return missing(v) ? '–' : v >= 100 ? String(Math.round(v)) : v.toFixed(1) }
   function fixed(v, d) { return missing(v) ? '–' : v.toFixed(d) }
 
   function norm(arr, window) {
@@ -110,5 +111,5 @@
     return out
   }
 
-  root.AMFormat = { clockTicks: clockTicks,  clamp: clamp, gib: gib, memSize: memSize, diskSize: diskSize, total: total, rate: rate, pct: pct, cpu: cpu, count: count, bytes: bytes, duration: duration, fixed: fixed, gb: gb, heat: heat, heatColors: heatColors, setLight: setLight, norm: norm, visibleProcs: visibleProcs }
+  root.AMFormat = { clockTicks: clockTicks,  clamp: clamp, gib: gib, memSize: memSize, diskSize: diskSize, total: total, rate: rate, pct: pct, cpu: cpu, count: count, bytes: bytes, duration: duration, fixed: fixed, watts: watts, gb: gb, heat: heat, heatColors: heatColors, setLight: setLight, norm: norm, visibleProcs: visibleProcs }
 })(typeof globalThis !== 'undefined' ? globalThis : this)
