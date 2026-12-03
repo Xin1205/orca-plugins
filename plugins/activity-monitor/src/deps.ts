@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { readFile, readdir, readlink } from 'node:fs/promises'
 import os from 'node:os'
 import type { Memory, Proc } from './parse.ts'
-import type { Battery, Extra, Pair } from './details.ts'
+import type { Battery, Extra, Pair, Power } from './details.ts'
 
 export type RunOptions = { anyExit?: boolean }
 
@@ -24,6 +24,7 @@ export type Raw = {
   packets?: Pair | null
   ops?: Pair | null
   battery?: Battery | null
+  power?: Power | null
 }
 
 export type Details = { rows: Map<number, Extra>; procs: number | null; threads: number | null }
@@ -42,7 +43,7 @@ export type Provider = {
   read(): Promise<Raw>
   procs(): Promise<Proc[] | null>
   detailsEvery: number
-  details(energy: boolean): Promise<Details | null>
+  details(energy: boolean, sockets?: boolean): Promise<Details | null>
   identify(pid: number): Promise<Identity | null>
   quit(pid: number, force: boolean): Promise<QuitResult>
   cwds(pids: number[]): Promise<Map<number, string | null>>

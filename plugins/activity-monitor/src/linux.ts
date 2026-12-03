@@ -13,7 +13,7 @@ import {
   parseProcStat,
   type Proc
 } from './parse.ts'
-import { linuxBattery, parseDiskstatsOps, parsePasswd, parseProcIo, parseProcNetDevPackets, parseStatusUid, type Extra } from './details.ts'
+import { linuxBattery, linuxPower, parseDiskstatsOps, parsePasswd, parseProcIo, parseProcNetDevPackets, parseStatusUid, type Extra, type PowerBox } from './details.ts'
 
 const SMI = ['--query-gpu=utilization.gpu,name', '--format=csv,noheader,nounits']
 const NVIDIA_DISCOVERY_EVERY = 60_000
@@ -125,6 +125,13 @@ export function createLinux(d: Deps, root = '', home = os.homedir()): Provider {
     ])
     return linuxBattery(capacity, status, online)
   }, () => 15000)
+  const power = background<PowerBox>(async () => {
+    const base = root + '/sys/class/power_supply'
+    const bat = (await d.list(base)).find((n) => /^BAT/i.test(n))
+    if (!bat) return { power: null }
+    const [status, powerNow, currentNow, voltageNow] = await Promise.all(['status', 'power_now', 'current_now', 'voltage_now'].map((f) => d.read(base + '/' + bat + '/' + f)))
+    return { power: linuxPower(status, powerNow, currentNow, voltageNow) }
+  }, () => 30000)
   let users: Map<number, string> | null = null
 
   return {
@@ -171,7 +178,8 @@ export function createLinux(d: Deps, root = '', home = os.homedir()): Provider {
         gpu: gpu.peek(),
         packets: parseProcNetDevPackets(netdev, direct ? iface : null),
         ops: parseDiskstatsOps(diskstats),
-        battery: battery.peek()
+        battery: battery.peek(),
+        power: power.peek()?.power ?? null
       }
     },
     async procs() {

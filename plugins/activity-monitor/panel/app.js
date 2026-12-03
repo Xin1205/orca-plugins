@@ -15,8 +15,11 @@
   var TIP_MS = 1500
   var QUIT_GRACE = 8000
   var NAMES = { all: 'All', cpu: 'CPU', mem: 'Memory', net: 'Network', disk: 'Disk', gpu: 'GPU', energy: 'Energy', procs: 'Processes' }
+  var SHORT = { all: 'All', cpu: 'CPU', mem: 'Mem', net: 'Net', disk: 'Disk', gpu: 'GPU', energy: 'Energy', procs: 'Procs' }
+  var RATES = [1000, 2000, 5000, 10000, 500]
+  var WATTS_POINTS = 60
   var ICONS = { all: 'grid', cpu: 'cpu', mem: 'mem', net: 'net', disk: 'disk', gpu: 'gpu', energy: 'bolt', procs: 'proc' }
-  var FOCUS_KEYS = ['tile', 'tab', 'hero', 'hquit', 'loadmore', 'htoastx', 'sort', 'colmenu', 'togglecol', 'resetcols', 'quitsel', 'quit', 'force', 'copy', 'copyname', 'explain', 'no', 'gear', 'pause', 'step', 'crit', 'cleanup', 'cutoastx', 'setgraph', 'setline', 'setcolor', 'setgrid', 'sethist', 'setclock', 'setrecord', 'setfocus', 'setagent', 'setstrip', 'setalert', 'setsort', 'setpulse', 'setopen', 'setrows', 'settext', 'resetprefs']
+  var FOCUS_KEYS = ['tile', 'tab', 'hero', 'hquit', 'loadmore', 'htoastx', 'sort', 'colmenu', 'togglecol', 'resetcols', 'quitsel', 'quit', 'force', 'copy', 'copyname', 'explain', 'no', 'gear', 'pause', 'rate', 'step', 'crit', 'cleanup', 'cutoastx', 'setgraph', 'setline', 'setcolor', 'setgrid', 'sethist', 'setclock', 'setrecord', 'setfocus', 'setagent', 'setstrip', 'setalert', 'setsort', 'setpulse', 'setopen', 'setrows', 'settext', 'resetprefs']
 
   var DEFAULTS = { graph: 'smooth', line: 'fill', color: 'heat', grid: true, rate: 1000, hist: 60, clock: false, record: true, strip: true, alert: true, critAt: 95, sort: 'cpu', pulse: true, open: 'last', rows: 'default', text: 'default', focus: true, agent: 'claude' }
   var CRIT_MIN = 70
@@ -52,7 +55,7 @@
   function ts() { return TEXT_SCALE[prefs.text] }
   if (prefs.open !== 'last') prefs.tab = prefs.open
 
-  var data = { boot: null, sample: null, health: null, procs: null, seq: 0, at: 0, windowed: false, tot: [], mem: [], down: [], up: [], gpu: [], dr: [], dw: [], bat: [], core: [], norms: {} }
+  var data = { boot: null, sample: null, health: null, procs: null, seq: 0, at: 0, windowed: false, tot: [], mem: [], down: [], up: [], gpu: [], dr: [], dw: [], bat: [], watts: [], core: [], norms: {} }
   var view = {
     paused: false, settings: false, sort: prefs.sort, query: '', ask: null, askMsg: '', stuck: false, gone: {}, error: '', busy: false,
     menu: null, colMenu: null, heroMenu: null, open: null, unselect: null, copied: null, holding: false, sel: null, drag: null, dragged: false, fitted: [],
@@ -117,14 +120,14 @@
   }
 
   function tone(kind, f) {
-    if (kind === 'bat') return prefs.color === 'theme' ? palette.primary : Fmt.heat(0)
+    if (kind === 'bat' || kind === 'watts') return prefs.color === 'theme' ? palette.primary : Fmt.heat(0)
     if (prefs.color === 'heat') return Fmt.heat(f)
     return kind === 'up' || kind === 'dw' ? palette.secondary : palette.primary
   }
 
   function series(src) {
-    if (src === 'down' || src === 'up' || src === 'dr' || src === 'dw') {
-      if (!data.norms[src]) data.norms[src] = Fmt.norm(data[src], span())
+    if (src === 'down' || src === 'up' || src === 'dr' || src === 'dw' || src === 'watts') {
+      if (!data.norms[src]) data.norms[src] = Fmt.norm(data[src], src === 'watts' ? WATTS_POINTS : span())
       return data.norms[src]
     }
     if (src.indexOf('core') === 0) return data.core[Number(src.slice(4))] || []
@@ -171,6 +174,7 @@
       data.seq = p.seq
     })
     if (r.sample.battery && (!data.sample || r.sample.seq !== data.sample.seq)) push(data.bat, r.sample.battery.percent)
+    data.watts = r.sample.power ? r.sample.power.trail.slice(-WATTS_POINTS) : []
     data.sample = r.sample
     data.health = r.health || null
     data.norms = {}
@@ -193,6 +197,7 @@
   }
 
   function trackMoves(before, after) {
+    if (!prefs.pulse) { data.moves = null; return }
     var moves = {}
     var changed = !before || before.length !== after.length
     if (before) {
@@ -228,13 +233,14 @@
 
   function wantsProcs() { return prefs.tab === 'procs' || prefs.tab === 'mem' || prefs.tab === 'energy' }
   function wantsEnergy() { return prefs.tab === 'energy' || (wantsProcs() && view.fitted.indexOf('power') >= 0) || view.open !== null }
+  function wantsSockets() { return view.open !== null || view.fitted.indexOf('netIn') >= 0 || view.fitted.indexOf('netOut') >= 0 }
   function wantsDetails() { return prefs.tab === 'cpu' || prefs.tab === 'procs' || prefs.tab === 'energy' || view.open !== null }
 
   function poll() {
     if (view.paused || view.busy || document.hidden || !api || !api.plugin) return
     view.busy = true
     var spanSec = prefs.hist
-    api.plugin.request('stats.read', { procs: wantsProcs(), details: wantsDetails(), energy: wantsEnergy(), since: data.seq, interval: prefs.rate, span: spanSec, boot: data.boot }, { timeoutMs: 15000 }).then(function (r) {
+    api.plugin.request('stats.read', { procs: wantsProcs(), details: wantsDetails(), energy: wantsEnergy(), sockets: wantsSockets(), since: data.seq, interval: prefs.rate, span: spanSec, boot: data.boot }, { timeoutMs: 15000 }).then(function (r) {
       ingest(r, spanSec)
       data.at = performance.now()
       view.error = ''
@@ -392,14 +398,24 @@
 
   function energyBody(layout) {
     var b = data.sample.battery
-    var html = b ? head(b.percent + '%', [
-      '<span>' + esc(batteryStatus(b)) + '</span>',
-      chip('Power', b.source ? esc(b.source.replace(/ Power$/, '')) : null)
-    ]) + meter(b.percent, batColor(b.percent)) : head('–', ['<span>No battery</span>'])
+    var w = data.sample.power
+    var html
+    if (w) {
+      html = head(Fmt.watts(w.watts) + ' W<u> from ' + w.source + '</u>', [
+        b ? '<span><b class="num">' + b.percent + '%</b></span>' : '',
+        b ? '<span>' + esc(batteryStatus(b)) + '</span>' : '',
+        chip('Adapter', w.adapter ? w.adapter + ' W' : null)
+      ]) + (b ? meter(b.percent, batColor(b.percent)) : '') + cap('Power draw', 'last 30 min') + graph(layout, 'watts', 'watts', 2, 1, true)
+    } else {
+      html = b ? head(b.percent + '%', [
+        '<span>' + esc(batteryStatus(b)) + '</span>',
+        chip('Power', b.source ? esc(b.source.replace(/ Power$/, '')) : null)
+      ]) + meter(b.percent, batColor(b.percent)) : head('–', ['<span>No battery</span>'])
+    }
     if (!data.procs) return html + '<div class="note">Reading processes…</div>'
     var top = Fmt.visibleProcs(data.procs, '', 'power', view.gone, 80).rows
     var known = top.some(function (p) { return typeof p.power === 'number' })
-    return html + '<div class="pscroll"><table class="ptab"><tr><th>Top by energy impact</th><th class="n">Energy</th><th class="n">Sleep</th></tr>' + top.map(function (p) {
+    return html + '<div class="pscroll"' + (w ? ' style="flex:2"' : '') + '><table class="ptab"><tr><th>Top by energy impact</th><th class="n">Impact</th><th class="n">Sleep</th></tr>' + top.map(function (p) {
       return '<tr><td>' + esc(p.name) + '</td><td class="n">' + Fmt.fixed(p.power, 1) + '</td><td class="n mut">' + (p.sleep ? 'Yes' : 'No') + '</td></tr>'
     }).join('') + '</table>' + (known ? '' : '<div class="more">Energy impact appears after a few seconds</div>') + '</div>'
   }
@@ -548,6 +564,7 @@
     if (key === 'gpu') return one('gpu', 'gpu')
     if (key === 'energy') {
       var b = s.battery
+      if (s.power) return n > 50 ? one('watts', 'watts') : '<div class="box wbox">' + plot('watts', 'watts', false, n, true) + '</div>'
       return b ? meter(b.percent, batColor(b.percent)) : '<div class="tnote mut">No battery</div>'
     }
     return ''
@@ -563,22 +580,33 @@
     return '0K'
   }
 
-  function headline(s, cls) {
+  function headline(s) {
     var key = s[0]
     var x = data.sample
-    if (cls === 'big' || s[1] === '–') return s[1]
-    if (key === 'net' && x.net) return '↓' + short(x.net.down) + ' ↑' + short(x.net.up)
-    if (key === 'disk' && x.disk && (x.disk.read !== null || x.disk.write !== null)) return 'R ' + short(x.disk.read) + ' W ' + short(x.disk.write)
-    if (key === 'cpu') return Fmt.pct(x.total)
-    return s[1]
+    if (s[1] === '–') return ['–', '']
+    if (key === 'cpu') return [Fmt.pct(x.total), ' · ' + x.cores.length + ' cores']
+    if (key === 'mem') return [Fmt.gib(x.memory.used), ' / ' + Math.round(x.memory.total / 1073741824) + ' GB']
+    if (key === 'net' && x.net) return ['↓' + short(x.net.down), ' ↑' + short(x.net.up)]
+    if (key === 'disk' && x.disk) {
+      if (x.disk.read !== null || x.disk.write !== null) return ['R ' + short(x.disk.read), ' W ' + short(x.disk.write)]
+      return [Fmt.diskSize(x.disk.used), ' / ' + Fmt.diskSize(x.disk.total)]
+    }
+    if (key === 'gpu' && x.gpu) return [Fmt.pct(x.gpu.utilization), '']
+    if (key === 'energy') {
+      var b = x.battery
+      if (x.power) return [Fmt.watts(x.power.watts) + ' W', b ? ' · ' + b.percent + '%' : ' from ' + x.power.source]
+      return b ? [b.percent + '%', ' · ' + esc(batteryStatus(b))] : ['–', '']
+    }
+    return [s[1], '']
   }
 
   function tile(s, cls, missing) {
     var key = s[0]
     var body = missing ? '<div class="grow tnote mut">Not available right now</div>' : tileChart(key, cls === 'big' ? 90 : 50)
-    if (key === 'energy' && cls === 'big' && !missing && data.sample.battery) body += '<div class="grow">' + plot('bat', 'bat', true, 90) + '</div>'
+    var v = headline(s)
+    if (key === 'energy' && cls === 'big' && !missing && data.sample.battery && !data.sample.power) body += '<div class="grow">' + plot('bat', 'bat', true, 90) + '</div>'
     return '<a class="tile ' + cls + '" data-tab="' + key + '" data-tile="' + key + '" tabindex="0" aria-label="' + NAMES[key] + '">' +
-      '<div class="sh">' + icon(ICONS[key]) + '<b>' + NAMES[key] + '</b><span class="r">' + headline(s, cls) + '</span></div>' + body + '</a>'
+      '<div class="sh">' + icon(ICONS[key]) + '<b>' + NAMES[key] + '</b></div><div class="tv num">' + v[0] + (v[1] ? '<u>' + v[1] + '</u>' : '') + '</div>' + body + '</a>'
   }
 
   function allView(list) {
@@ -858,6 +886,12 @@
       '<a data-step="-1" tabindex="0" aria-label="Refresh faster">−</a><b class="num">' + prefs.rate + 'ms</b><a data-step="1" tabindex="0" aria-label="Refresh slower">+</a></div>'
   }
 
+  function rateLabel(ms) { return ms / 1000 + 's' }
+  function ratePill() {
+    var fast = prefs.rate < RATE_FAST
+    return '<a class="rate num' + (fast ? ' fast' : '') + '" data-rate tabindex="0" title="Refresh every ' + rateLabel(prefs.rate) + (fast ? '. Fast refresh uses more CPU.' : '') + '. Click to change." aria-label="Refresh every ' + rateLabel(prefs.rate) + '. Click to change.">' + rateLabel(prefs.rate) + '</a>'
+  }
+
   function critStepper() {
     return '<div class="stp" title="Critical warning in the Orca footer at this memory use">' +
       '<a data-crit="-1" tabindex="0" aria-label="Warn at a lower memory percent">−</a><b class="num">' + prefs.critAt + '%</b><a data-crit="1" tabindex="0" aria-label="Warn at a higher memory percent">+</a></div>'
@@ -996,7 +1030,7 @@
       body = settingsView()
     } else {
       var lv = data.health && data.sample ? data.health.level : 'ok'
-      top = (healthToast() || cleanupToast()) + '<div class="top lv-' + lv + '">' + healthStrip() + stepper() + cleanupButton() + '<a class="ib" data-pause title="' + (view.paused ? 'Resume' : 'Pause') + '" tabindex="0">' + icon(view.paused ? 'play' : 'pause') +
+      top = (healthToast() || cleanupToast()) + '<div class="top lv-' + lv + '">' + healthStrip() + ratePill() + cleanupButton() + '<a class="ib" data-pause title="' + (view.paused ? 'Resume' : 'Pause') + '" tabindex="0">' + icon(view.paused ? 'play' : 'pause') +
         '</a><a class="ib" data-gear title="Settings" tabindex="0">' + icon('gear') + '</a></div>'
       if (!data.sample) {
         body = '<div class="note">' + esc(view.error || (api ? 'Reading your system…' : 'Open this panel in Orca.')) + '</div>'
@@ -1006,7 +1040,7 @@
         var current = keys.indexOf(prefs.tab) < 0 ? 'all' : prefs.tab
         tabs = '<div class="tabs" role="tablist">' + keys.map(function (k) {
           var on = k === current
-          return '<a data-tab="' + k + '" role="tab" aria-selected="' + on + '" aria-label="' + NAMES[k] + '" data-name="' + NAMES[k] + '" class="' + (on ? 'on' : '') + '" tabindex="0">' + icon(ICONS[k]) + (on ? '<span class="tl">' + NAMES[k] + '</span>' : '') + '</a>'
+          return '<a data-tab="' + k + '" role="tab" aria-selected="' + on + '" aria-label="' + NAMES[k] + '" data-name="' + NAMES[k] + '" class="' + (on ? 'on' : '') + '" tabindex="0">' + icon(ICONS[k]) + '<span class="tl">' + SHORT[k] + '</span></a>'
         }).join('') + '</div>'
         if (current === 'all') { layout.all = true; body = allView(list) }
         else { layout.page = true; body = section(list.filter(function (s) { return s[0] === current })[0]) }
@@ -1046,6 +1080,7 @@
       var kind = cell.dataset.kind
       cell.innerHTML = Graph.braille(series(cell.dataset.src), cols, rows, function (f) { return tone(kind, f) })
     })
+    syncBg()
     view.dirty = true
     drawAll(view.paused ? 1 : (performance.now() - data.at) / prefs.rate)
   }
@@ -1083,6 +1118,11 @@
       var gb = data.sample.memory.total / 1073741824
       top = Math.round(gb) + 'G'
       mid = Math.round(gb / 2) + 'G'
+    } else if (src === 'watts') {
+      var peak = 1
+      data.watts.forEach(function (v) { if (v > peak) peak = v })
+      top = Fmt.watts(peak) + ' W'
+      mid = Fmt.watts(peak / 2) + ' W'
     } else if (src === 'down' || src === 'up' || src === 'dr' || src === 'dw') {
       var max = 1
       data[src].slice(-span()).forEach(function (v) { if (v > max) max = v })
@@ -1102,21 +1142,21 @@
   }
 
   function drawAll(progress) {
-    syncBg()
     root.querySelectorAll('canvas[data-src]').forEach(function (cv) {
       var kind = cv.dataset.kind
       var spark = cv.dataset.xl === '0'
-      var live = kind === 'bat' || !data.windowed
+      var slow = kind === 'bat' || kind === 'watts'
+      var live = slow || !data.windowed
       Graph.draw(cv, series(cv.dataset.src), {
         axes: axes(cv.dataset.src, cv.dataset.xl !== '0', !!cv.dataset.big && !cv.dataset.nospan),
         text: palette.secondary,
         bg: palette.bg,
-        n: kind === 'bat' ? liveSpan() : span(),
-        end: live && kind !== 'bat' ? data.seq : null,
+        n: kind === 'watts' ? WATTS_POINTS : kind === 'bat' ? liveSpan() : span(),
+        end: live && !slow ? data.seq : null,
         big: !!cv.dataset.big,
         spark: spark,
-        progress: live ? progress : 1,
-        heat: prefs.color === 'heat' && kind !== 'bat',
+        progress: live && kind !== 'watts' ? progress : 1,
+        heat: prefs.color === 'heat' && !slow,
         color: tone(kind, 0),
         line: spark ? 'fill' : prefs.line,
         grid: prefs.grid,
@@ -1367,6 +1407,7 @@
     else if (d.copyname) { var p = proc(d.copyname); if (p) copy(p.pid, p.name) }
     else if (d.explain) explain(proc(d.explain))
     else if ('no' in d) { view.ask = null; view.askMsg = ''; view.stuck = false }
+    else if ('rate' in d) { setRate(RATES[(RATES.indexOf(prefs.rate) + 1) % RATES.length]) }
     else if ('pause' in d) {
       view.paused = !view.paused
       if (!view.paused) poll()
@@ -1483,7 +1524,7 @@
   root.addEventListener('mousemove', function (ev) {
     var a = ev.target.closest('td.pid a')
     var tl = a ? null : ev.target.closest('.tile[data-tile]:not(.big)')
-    var tb = a || tl ? null : ev.target.closest('.tabs a:not(.on), .ptools .tool')
+    var tb = a || tl ? null : ev.target.closest('.ptools .tool')
     var pid = a ? 'pid:' + a.dataset.copy : tl ? 'tile:' + tl.dataset.tile : tb ? 'btn:' + tb.dataset.name : null
     var text = a ? 'Click to copy' : tl ? 'Right-click to make it the hero' : tb ? tb.dataset.name : ''
     var wait = a ? TIP_MS : tl ? HINT_MS : TAB_TIP_MS

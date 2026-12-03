@@ -226,3 +226,36 @@ export function parseWindowsBattery(csv: string): Battery | null {
   const status = String(r[iStatus] ?? '')
   return { percent: Number(r[iPct]), state: WIN_BATTERY[status] ?? 'unknown', source: status === '1' ? 'Battery Power' : 'AC Power', remaining: null }
 }
+
+export type Power = { watts: number; source: 'adapter' | 'battery'; adapter: number | null }
+export type PowerBox = { power: Power | null }
+
+function telemetry(text: string, key: string): number | null {
+  const block = /"PowerTelemetryData"\s*=\s*\{([^}]*)\}/.exec(text)?.[1]
+  const raw = block ? new RegExp('"' + key + '"=(\\d+)').exec(block)?.[1] : undefined
+  if (raw === undefined) return null
+  let n = BigInt(raw)
+  if (n >= 1n << 63n) n -= 1n << 64n
+  return Number(n)
+}
+
+export function parsePowerTelemetry(text: string): Power | null {
+  const load = telemetry(text, 'SystemLoad')
+  const input = telemetry(text, 'SystemPowerIn')
+  const battery = telemetry(text, 'BatteryPower')
+  const milli = [load, input, battery === null ? null : Math.abs(battery)].find((v) => v !== null && v > 0)
+  if (milli === undefined || milli === null) return null
+  const plugged = input !== null ? input > 0 : /"ExternalConnected"\s*=\s*Yes/.test(text)
+  const rated = /"AdapterDetails"\s*=\s*\{[^\n]*?"Watts"=(\d+)/.exec(text)?.[1]
+  return { watts: milli / 1000, source: plugged ? 'adapter' : 'battery', adapter: plugged && rated ? Number(rated) : null }
+}
+
+export function linuxPower(status: string, powerNow: string, currentNow: string, voltageNow: string): Power | null {
+  if (status.trim().toLowerCase() !== 'discharging') return null
+  const micro = Number(powerNow.trim())
+  if (powerNow.trim() && Number.isFinite(micro) && micro !== 0) return { watts: Math.abs(micro) / 1e6, source: 'battery', adapter: null }
+  const amps = Number(currentNow.trim())
+  const volts = Number(voltageNow.trim())
+  if (!currentNow.trim() || !voltageNow.trim() || !Number.isFinite(amps) || !Number.isFinite(volts) || amps === 0) return null
+  return { watts: (Math.abs(amps) * volts) / 1e12, source: 'battery', adapter: null }
+}

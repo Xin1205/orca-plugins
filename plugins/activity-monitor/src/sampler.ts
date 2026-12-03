@@ -1,7 +1,7 @@
 import os from 'node:os'
 import { statfs } from 'node:fs/promises'
 import { background, nodeDeps, type Details, type Provider, type QuitResult } from './deps.ts'
-import type { Battery } from './details.ts'
+import type { Battery, Power } from './details.ts'
 import { createLinux } from './linux.ts'
 import { createMac } from './mac.ts'
 import { createWindows } from './windows.ts'
@@ -63,6 +63,7 @@ export type Sample = {
   split: { user: number; system: number; idle: number } | null
   counts: { procs: number | null; threads: number | null }
   battery: Battery | null
+  power: (Power & { trail: number[] }) | null
 }
 
 type Space = { blocks: number; bsize: number; bavail: number; bfree: number }
@@ -81,6 +82,7 @@ const WINDOW_POINTS = 600
 const READ_RECENT_MS = 10000
 const SUSPECTS = 30
 const PROC_FLOOR = 900
+const WATTS_MS = 30 * 60 * 1000
 
 function cpuSplit(before: CpuTimes[], after: CpuTimes[]): Sample['split'] {
   let user = 0
@@ -134,7 +136,10 @@ export function createSampler(options: SamplerOptions = {}) {
   let alertSink: ((alert: Alert) => void) | null = null
   const procs = background<Proc[]>(() => provider.procs(), () => Math.max(provider.procEvery, PROC_FLOOR, interval * 0.9))
   let energy = false
-  const details = background<Details>(() => provider.details(energy), () => Math.max(provider.detailsEvery, interval * 0.9))
+  let sockets = true
+  let wattsSeen: Power | null = null
+  const wattsLog: { at: number; watts: number }[] = []
+  const details = background<Details>(() => provider.details(energy, sockets), () => Math.max(provider.detailsEvery, interval * 0.9))
 
   async function take(): Promise<Sample> {
     if (!cores) {
@@ -194,9 +199,14 @@ export function createSampler(options: SamplerOptions = {}) {
       disk: io ? { ...io, rops: ops ? ops.in : null, wops: ops ? ops.out : null } : null
     }
     seq += 1
+    const power = raw.power ?? null
+    if (power && power !== wattsSeen) wattsLog.push({ at: clock(), watts: power.watts })
+    wattsSeen = power
+    while (wattsLog.length && wattsLog[0].at <= clock() - WATTS_MS) wattsLog.shift()
     const sample: Sample = {
       seq, at, cores, loads, total, memory: raw.memory, swap: raw.swap, swapTotal: raw.swapTotal ?? null, pressure: raw.pressure, net, disk, gpu: raw.gpu, note,
-      split, counts: { procs: null, threads: null }, battery: raw.battery ?? null
+      split, counts: { procs: null, threads: null }, battery: raw.battery ?? null,
+      power: power ? { ...power, trail: wattsLog.map((w) => w.watts) } : null
     }
     if (recording || clock() - lastRead < READ_RECENT_MS) history.push({
       seq,
@@ -269,10 +279,11 @@ export function createSampler(options: SamplerOptions = {}) {
     return { procs: extra?.procs ?? (list ? list.length : null), threads }
   }
 
-  async function read(input: { procs?: boolean; details?: boolean; energy?: boolean; since?: number; interval?: number; boot?: string; span?: number }) {
+  async function read(input: { procs?: boolean; details?: boolean; energy?: boolean; sockets?: boolean; since?: number; interval?: number; boot?: string; span?: number }) {
     lastRead = clock()
     interval = Math.min(10000, Math.max(100, Number(input.interval) || 1000))
     energy = input.energy === true
+    sockets = input.sockets !== false
     if (!latest || Date.now() - latest.at >= interval * 0.7) latest = await next()
     const wantList = input.procs || input.details
     const [list, extra] = await Promise.all([wantList ? procs.ready() : null, input.details ? details.ready() : null])
