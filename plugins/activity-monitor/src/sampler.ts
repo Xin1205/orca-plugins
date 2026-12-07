@@ -63,7 +63,7 @@ export type Sample = {
   split: { user: number; system: number; idle: number } | null
   counts: { procs: number | null; threads: number | null }
   battery: Battery | null
-  power: (Power & { trail: number[] }) | null
+  power: (Power & { trail: number[]; trailAgo: number[] }) | null
 }
 
 type Space = { blocks: number; bsize: number; bavail: number; bfree: number }
@@ -206,7 +206,7 @@ export function createSampler(options: SamplerOptions = {}) {
     const sample: Sample = {
       seq, at, cores, loads, total, memory: raw.memory, swap: raw.swap, swapTotal: raw.swapTotal ?? null, pressure: raw.pressure, net, disk, gpu: raw.gpu, note,
       split, counts: { procs: null, threads: null }, battery: raw.battery ?? null,
-      power: power ? { ...power, trail: wattsLog.map((w) => w.watts) } : null
+      power: power ? { ...power, trail: wattsLog.map((w) => w.watts), trailAgo: wattsLog.map((w) => Math.round((clock() - w.at) / 1000)) } : null
     }
     if (recording || clock() - lastRead < READ_RECENT_MS) history.push({
       seq,

@@ -35,3 +35,19 @@ test('every history span gets two to four ticks with distinct labels', () => {
 test('normalizing a series keeps empty bins empty', () => {
   assert.deepEqual(F.norm([null, 50, null, 100], 4), [null, 50, null, 100])
 })
+
+test('hover times read as how long ago, down to the second', () => {
+  assert.equal(F.agoLabel(0), 'now')
+  assert.equal(F.agoLabel(0.4), 'now')
+  assert.equal(F.agoLabel(23), '23s ago')
+  assert.equal(F.agoLabel(587), '9m 47s ago')
+  assert.equal(F.agoLabel(3600), '1h 0m ago')
+  assert.equal(F.agoLabel(8040), '2h 14m ago')
+})
+
+test('hover clock times show seconds inside the last hour and drop them beyond it', () => {
+  const now = Date.parse('2026-11-08T14:32:17')
+  const full = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  assert.equal(F.clockLabel(17, now), full('2026-11-08T14:32:00'))
+  assert.equal(F.clockLabel(7200, now), hm('2026-11-08T12:32:17'))
+})

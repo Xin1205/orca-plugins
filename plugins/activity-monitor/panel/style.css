@@ -175,6 +175,8 @@ body {
 .tile:hover { border-color: color-mix(in srgb, var(--fg) 22%, var(--bg)); }
 .tile .sh { margin: 0; }
 .tile .sh b { flex: none; }
+.tile .sh .r { font-size: calc(11px * var(--ts, 1)); }
+.pbody.page canvas { cursor: crosshair; }
 .tile.big { flex: 1.25; }
 .tile.line { flex: none; }
 .tile .grow { min-height: 12px; }

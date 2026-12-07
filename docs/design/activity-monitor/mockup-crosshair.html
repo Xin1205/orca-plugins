@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Final: Activity Monitor chart crosshair</title>
+<style>
+:root {
+  --app-bg: #171717;
+  --app-fg: #e4dcc8;
+  --app-muted: #8d8778;
+  --app-border: #2b2b2b;
+  --app-accent: #262626;
+  --app-radius: 8px;
+  --app-font: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  --doc-bg: #ffffff;
+  --doc-fg: #0a0a0a;
+  --doc-muted: #737373;
+  --doc-pick: #16a34a;
+  --doc-font: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --doc-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --doc-surface: #ffffff;
+  --doc-line: #e5e5e5;
+  --doc-shadow: #0000000f;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-bg="white"]) {
+    --doc-bg: #000000;
+    --doc-fg: #fafafa;
+    --doc-muted: #a3a3a3;
+    --doc-pick: #22c55e;
+    --doc-surface: #000000;
+    --doc-line: #2e2e2e;
+    --doc-shadow: #0000;
+  }
+}
+:root[data-bg="black"] {
+  --doc-bg: #000000;
+  --doc-fg: #fafafa;
+  --doc-muted: #a3a3a3;
+  --doc-pick: #22c55e;
+  --doc-surface: #000000;
+  --doc-line: #2e2e2e;
+  --doc-shadow: #0000;
+  color-scheme: dark;
+}
+:root[data-bg="white"] { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--doc-bg); color: var(--doc-fg); font: 14px/1.4 var(--doc-font); }
+.layout { padding: 32px 24px 96px; }
+#doc { min-width: 0; }
+header { margin-bottom: 32px; }
+header h1 { font-size: 28px; margin: 0; letter-spacing: -0.01em; }
+header .what { margin: 4px 0 0; font-size: 16px; color: var(--doc-muted); }
+.issue { margin: 0 0 44px; scroll-margin-top: 24px; }
+.issue > h2 { position: sticky; top: 0; z-index: 35; display: flex; align-items: baseline; gap: 0; font-size: 16px; margin: 0 0 8px; padding: 10px 0; background: var(--doc-bg); border-bottom: 1px solid var(--doc-line); }
+.issue > h2 .h-pick { margin-left: auto; font: 700 12px var(--doc-mono); padding: 2px 8px; border-radius: 4px; background: var(--doc-pick); color: #fff; }
+.issue > h2 .h-pick.none { background: transparent; color: var(--doc-muted); border: 1px dashed var(--doc-line); font-weight: 600; }
+.issue > h2 .num { font-family: var(--doc-mono); color: var(--doc-muted); margin-right: 8px; }
+.row { display: flex; gap: 16px; overflow-x: auto; padding: 6px 4px 10px; align-items: flex-start; }
+.col { flex: 0 0 auto; position: relative; border-radius: 12px; padding: 8px; outline: 2px solid transparent; transition: outline-color .12s; }
+.col[data-opt] { cursor: pointer; }
+.col[data-opt]:hover { outline-color: var(--doc-line); }
+.col[data-opt]:focus-visible { outline-color: var(--doc-fg); }
+.col.picked { outline: 3px solid var(--doc-pick); background: color-mix(in srgb, var(--doc-pick) 8%, transparent); }
+.tick { display: none; position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; border-radius: 50%; background: var(--doc-pick); color: #fff; font: 700 14px/24px var(--doc-font); text-align: center; }
+.col.picked .tick { display: block; }
+.cap { margin-top: 8px; font-size: 13px; max-width: 360px; }
+.cap .pick { font: 700 12px var(--doc-mono); background: var(--doc-fg); color: var(--doc-bg); padding: 1px 6px; border-radius: 4px; margin-right: 6px; }
+.now .cap .pick { background: var(--doc-muted); }
+.col.keep { align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; }
+.keepcard { width: 120px; flex: 1; min-height: 80px; border: 1px dashed var(--doc-line); border-radius: var(--app-radius); display: grid; place-items: center; color: var(--doc-muted); font: 600 20px var(--doc-mono); }
+.screen { background: var(--app-bg); color: var(--app-fg); font-family: var(--app-font); border: 1px solid var(--app-border); border-radius: var(--app-radius); overflow: hidden; box-shadow: 0 6px 24px var(--doc-shadow); }
+.phone { width: 393px; min-height: 600px; border-radius: 44px; border: 10px solid #111; }
+textarea.notes { display: block; width: 100%; max-width: 760px; min-height: 40px; margin-top: 6px; padding: 8px; font: 13px var(--doc-font); border: 1px solid var(--doc-line); border-radius: 6px; background: var(--doc-surface); color: var(--doc-fg); resize: vertical; }
+
+#bg-toggle { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: var(--doc-muted); cursor: pointer; }
+#bg-toggle:hover { background: color-mix(in srgb, var(--doc-fg) 10%, transparent); color: var(--doc-fg); }
+#bg-toggle:focus-visible { outline: 2px solid var(--doc-fg); outline-offset: 1px; }
+#bg-toggle .to-black { display: none; }
+:root[data-bg="white"] #bg-toggle .to-black, :root:not([data-bg]) #bg-toggle .to-black { display: block; }
+:root[data-bg="white"] #bg-toggle .to-white, :root:not([data-bg]) #bg-toggle .to-white { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-bg]) #bg-toggle .to-black { display: none; }
+  :root:not([data-bg]) #bg-toggle .to-white { display: block; }
+}
+#picks { position: fixed; right: 16px; bottom: 16px; z-index: 50; display: flex; align-items: center; gap: 10px; padding: 5px 4px 5px 14px; border: 1px solid var(--doc-line); border-radius: 999px; background: var(--doc-surface); box-shadow: 0 4px 16px color-mix(in srgb, #000 18%, transparent); }
+#count { font: 600 12px var(--doc-mono); color: var(--doc-muted); }
+#copy { display: inline-flex; gap: 6px; align-items: center; font: 600 12px var(--doc-font); border: 0; border-radius: 999px; padding: 6px 12px; background: var(--doc-fg); color: var(--doc-bg); cursor: pointer; }
+#copy:focus-visible { outline: 2px solid var(--doc-pick); outline-offset: 2px; }
+#answer { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+#answer.show { position: fixed; left: auto; right: 16px; bottom: 64px; width: min(420px, calc(100vw - 32px)); height: 120px; opacity: 1; padding: 8px; font: 13px var(--doc-mono); border: 1px solid var(--doc-fg); border-radius: 8px; background: var(--doc-surface); color: var(--doc-fg); resize: none; box-shadow: 0 4px 16px color-mix(in srgb, #000 18%, transparent); }
+.diff-flash { position: absolute; pointer-events: none; z-index: 30; border-radius: 4px; background: color-mix(in srgb, var(--doc-fg) 14%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--doc-fg) 45%, transparent); animation: diff-fade 480ms ease-out forwards; }
+@keyframes diff-fade { 0% { opacity: 1; } 60% { opacity: .85; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .diff-flash { animation: diff-fade 480ms steps(1, end) forwards; } }
+
+.screen.am { padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; line-height: 1.35; overflow: visible; user-select: none; }
+.am-tile { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px; border: 1px solid var(--app-border); border-radius: 8px; }
+.am-sh { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.am-sh b { font-weight: 600; }
+.am-sh svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.am-r { margin-left: auto; color: var(--app-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.am-big { font-size: 18px; font-weight: 600; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.am-tile.hero .am-big { font-size: 22px; }
+.am-big u { text-decoration: none; font-size: 13px; font-weight: 400; color: var(--app-muted); white-space: pre; }
+.am-plot { position: relative; cursor: crosshair; }
+.am-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.now .am-plot { cursor: default; }
+.am-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.am-tag { position: absolute; z-index: 3; pointer-events: none; padding: 1px 5px; border-radius: 4px; background: #1f1f1f; color: var(--app-muted); border: 1px solid var(--app-border); font-size: 10.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.statecap { margin-top: 8px; font-size: 13px; color: var(--doc-muted); }
+</style>
+</head>
+<body data-key="design-options:activity-monitor-crosshair:final">
+<div class="layout">
+<main id="doc">
+
+<header>
+  <h1>Final</h1>
+  <p class="what">Activity Monitor: reading a chart on hover, all picks together</p>
+</header>
+
+<section class="issue" data-issue="1">
+  <h2><span class="num">1</span>Settled hover: the big number scrubs, a line and dot mark the moment, time beside the hero number.</h2>
+  <div class="row">
+    <div class="col now"><div class="screen am" style="width:367px" data-time="none"><div class="am-tile hero" data-tile="cpu"><div class="am-sh"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 15h3M1 9h3M1 15h3"/></svg><b>CPU</b><span class="am-r"></span></div><div class="am-big">19%<u> · 18 cores</u></div><div class="am-plot" style="height:170px"><canvas data-src="cpu"></canvas></div></div><div class="am-grid"><div class="am-tile " data-tile="mem"><div class="am-sh"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 11v2M10 11v2M14 11v2M18 11v2M6 17v3M18 17v3"/></svg><b>Memory</b><span class="am-r"></span></div><div class="am-big">26.4<u> / 48 GB</u></div><div class="am-plot" style="height:96px"><canvas data-src="mem"></canvas></div></div><div class="am-tile " data-tile="net"><div class="am-sh"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/></svg><b>Network</b><span class="am-r"></span></div><div class="am-big">↓2K<u> ↑1K</u></div><div class="am-plot" style="height:45px"><canvas data-src="down"></canvas></div><div class="am-plot" style="height:45px"><canvas data-src="up"></canvas></div></div><div class="am-tile " data-tile="disk"><div class="am-sh"><svg viewBox="0 0 24 24"><path d="M22 12H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1zM6 16h.01M10 16h.01"/></svg><b>Disk</b><span class="am-r"></span></div><div class="am-big">R 0K<u> W 205K</u></div><div class="am-plot" style="height:45px"><canvas data-src="dr"></canvas></div><div class="am-plot" style="height:45px"><canvas data-src="dw"></canvas></div></div><div class="am-tile " data-tile="gpu"><div class="am-sh"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><b>GPU</b><span class="am-r"></span></div><div class="am-big">25%</div><div class="am-plot" style="height:96px"><canvas data-src="gpu"></canvas></div></div></div><div class="am-tile " data-tile="energy"><div class="am-sh"><svg viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg><b>Energy</b><span class="am-r"></span></div><div class="am-big">33.0 W<u> · 75%</u></div><div class="am-plot" style="height:40px"><canvas data-src="bat"></canvas></div></div></div><div class="cap"><span class="pick">NOW</span></div></div>
+    <div class="col"><div class="screen am" style="width:367px" data-time="mixed" data-psrc="cpu" data-pi="31"><div class="am-tile hero" data-tile="cpu"><div class="am-sh"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 15h3M1 9h3M1 15h3"/></svg><b>CPU</b><span class="am-r"></span></div><div class="am-big">19%<u> · 18 cores</u></div><div class="am-plot" style="height:170px"><canvas data-src="cpu"></canvas></div></div><div class="am-grid"><div class="am-tile " data-tile="mem"><div class="am-sh"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 11v2M10 11v2M14 11v2M18 11v2M6 17v3M18 17v3"/></svg><b>Memory</b><span class="am-r"></span></div><div class="am-big">26.4<u> / 48 GB</u></div><div class="am-plot" style="height:96px"><canvas data-src="mem"></canvas></div></div><div class="am-tile " data-tile="net"><div class="am-sh"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/></svg><b>Network</b><span class="am-r"></span></div><div class="am-big">↓2K<u> ↑1K</u></div><div class="am-plot" style="height:45px"><canvas data-src="down"></canvas></div><div class="am-plot" style="height:45px"><canvas data-src="up"></canvas></div></div><div class="am-tile " data-tile="disk"><div class="am-sh"><svg viewBox="0 0 24 24"><path d="M22 12H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1zM6 16h.01M10 16h.01"/></svg><b>Disk</b><span class="am-r"></span></div><div class="am-big">R 0K<u> W 205K</u></div><div class="am-plot" style="height:45px"><canvas data-src="dr"></canvas></div><div class="am-plot" style="height:45px"><canvas data-src="dw"></canvas></div></div><div class="am-tile " data-tile="gpu"><div class="am-sh"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><b>GPU</b><span class="am-r"></span></div><div class="am-big">25%</div><div class="am-plot" style="height:96px"><canvas data-src="gpu"></canvas></div></div></div><div class="am-tile " data-tile="energy"><div class="am-sh"><svg viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg><b>Energy</b><span class="am-r"></span></div><div class="am-big">33.0 W<u> · 75%</u></div><div class="am-plot" style="height:40px"><canvas data-src="bat"></canvas></div></div></div><div class="cap"><span class="pick">1A</span>Settled</div></div>
+    <div class="col"><div class="screen am" style="width:367px" data-time="mixed" data-psrc="down" data-pi="54"><div class="am-tile hero" data-tile="cpu"><div class="am-sh"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 15h3M1 9h3M1 15h3"/></svg><b>CPU</b><span class="am-r"></span></div><div class="am-big">19%<u> · 18 cores</u></div><div class="am-plot" style="height:170px"><canvas data-src="cpu"></canvas></div></div><div class="am-grid"><div class="am-tile " data-tile="mem"><div class="am-sh"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 11v2M10 11v2M14 11v2M18 11v2M6 17v3M18 17v3"/></svg><b>Memory</b><span class="am-r"></span></div><div class="am-big">26.4<u> / 48 GB</u></div><div class="am-plot" style="height:96px"><canvas data-src="mem"></canvas></div></div><div class="am-tile " data-tile="net"><div class="am-sh"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/></svg><b>Network</b><span class="am-r"></span></div><div class="am-big">↓2K<u> ↑1K</u></div><div class="am-plot" style="height:45px"><canvas data-src="down"></canvas></div><div class="am-plot" style="height:45px"><canvas data-src="up"></canvas></div></div><div class="am-tile " data-tile="disk"><div class="am-sh"><svg viewBox="0 0 24 24"><path d="M22 12H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1zM6 16h.01M10 16h.01"/></svg><b>Disk</b><span class="am-r"></span></div><div class="am-big">R 0K<u> W 205K</u></div><div class="am-plot" style="height:45px"><canvas data-src="dr"></canvas></div><div class="am-plot" style="height:45px"><canvas data-src="dw"></canvas></div></div><div class="am-tile " data-tile="gpu"><div class="am-sh"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><b>GPU</b><span class="am-r"></span></div><div class="am-big">25%</div><div class="am-plot" style="height:96px"><canvas data-src="gpu"></canvas></div></div></div><div class="am-tile " data-tile="energy"><div class="am-sh"><svg viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg><b>Energy</b><span class="am-r"></span></div><div class="am-big">33.0 W<u> · 75%</u></div><div class="am-plot" style="height:40px"><canvas data-src="bat"></canvas></div></div></div><div class="statecap">Network hovered: both lines read</div></div>
+    <div class="col"><div class="screen am" style="width:367px" data-time="mixed" data-psrc="bat" data-pi="40"><div class="am-tile hero" data-tile="cpu"><div class="am-sh"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 15h3M1 9h3M1 15h3"/></svg><b>CPU</b><span class="am-r"></span></div><div class="am-big">19%<u> · 18 cores</u></div><div class="am-plot" style="height:170px"><canvas data-src="cpu"></canvas></div></div><div class="am-grid"><div class="am-tile " data-tile="mem"><div class="am-sh"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 11v2M10 11v2M14 11v2M18 11v2M6 17v3M18 17v3"/></svg><b>Memory</b><span class="am-r"></span></div><div class="am-big">26.4<u> / 48 GB</u></div><div class="am-plot" style="height:96px"><canvas data-src="mem"></canvas></div></div><div class="am-tile " data-tile="net"><div class="am-sh"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="16" y="16" width="6" height="6" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/></svg><b>Network</b><span class="am-r"></span></div><div class="am-big">↓2K<u> ↑1K</u></div><div class="am-plot" style="height:45px"><canvas data-src="down"></canvas></div><div class="am-plot" style="height:45px"><canvas data-src="up"></canvas></div></div><div class="am-tile " data-tile="disk"><div class="am-sh"><svg viewBox="0 0 24 24"><path d="M22 12H2M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1zM6 16h.01M10 16h.01"/></svg><b>Disk</b><span class="am-r"></span></div><div class="am-big">R 0K<u> W 205K</u></div><div class="am-plot" style="height:45px"><canvas data-src="dr"></canvas></div><div class="am-plot" style="height:45px"><canvas data-src="dw"></canvas></div></div><div class="am-tile " data-tile="gpu"><div class="am-sh"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><b>GPU</b><span class="am-r"></span></div><div class="am-big">25%</div><div class="am-plot" style="height:96px"><canvas data-src="gpu"></canvas></div></div></div><div class="am-tile " data-tile="energy"><div class="am-sh"><svg viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg><b>Energy</b><span class="am-r"></span></div><div class="am-big">33.0 W<u> · 75%</u></div><div class="am-plot" style="height:40px"><canvas data-src="bat"></canvas></div></div></div><div class="statecap">Energy hovered</div></div>
+  </div>
+</section>
+
+</main>
+</div>
+<div id="picks" role="region" aria-label="Your picks">
+  <span id="count" aria-live="polite"></span>
+  <button id="copy"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span id="copy-label">Copy my picks</span></button>
+  <button type="button" id="bg-toggle" aria-label="Switch background"><svg class="to-black" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><svg class="to-white" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+  <textarea id="answer" readonly tabindex="-1" aria-label="Your picks, ready to copy"></textarea>
+</div>
+
+<script type="application/json" id="decision-map">
+{
+ "page": "Activity Monitor: reading a chart on hover, all picks together",
+ "round": 3,
+ "source_files": [
+  "plugins/activity-monitor/panel/graph.js",
+  "plugins/activity-monitor/panel/app.js",
+  "plugins/activity-monitor/panel/style.css"
+ ],
+ "decisions": {
+  "1": {
+   "area": "Settled hover: the big number scrubs, a line and dot mark the moment, time beside the hero number.",
+   "options": {
+    "1A": "Settled design (1B 2A 3A 4A 5C): hovering a chart draws a vertical line and a dot, the tile's big number becomes the value at that moment, only the hovered tile reacts, Network and Disk read both lines at once in the headline, and the time sits beside the number on the hero and in the title row on small tiles.",
+    "1-keep": "No hover readout, as today."
+   }
+  }
+ }
+}
+</script>
+
+<script>
+(function () {
+  var KEY = document.body.dataset.key || location.pathname;
+  var state = { picks: {}, notes: {} };
+  try {
+    var saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+    state.picks = saved.picks || {};
+    state.notes = saved.notes || {};
+  } catch (e) {}
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+  function issueOf(code) { var m = /^(\d+)/.exec(code); return m ? m[1] : code; }
+
+  var map = {};
+  try { map = (JSON.parse(document.getElementById("decision-map").textContent).decisions) || {}; } catch (e) { console.warn("decision-map: unreadable JSON"); }
+
+  var issues = [];
+  var labels = {};
+  var cards = {};
+
+  function tag(col, code, id) {
+    col.dataset.opt = code;
+    col.tabIndex = 0;
+    col.setAttribute("role", "button");
+    var say = map[id] && map[id].options && map[id].options[code];
+    if (say) col.title = say;
+    col.setAttribute("aria-label", code + (say ? ": " + say : ""));
+    var tick = document.createElement("span");
+    tick.className = "tick";
+    tick.textContent = "✓";
+    col.appendChild(tick);
+    col.addEventListener("click", function (ev) {
+      if (ev.target.closest("textarea, input, a, select")) return;
+      choose(code);
+    });
+    col.addEventListener("keydown", function (ev) {
+      if (ev.target !== col) return;
+      if (ev.key !== "Enter" && ev.key !== " ") return;
+      ev.preventDefault();
+      choose(code);
+    });
+    cards[code] = col;
+  }
+
+  document.querySelectorAll(".issue").forEach(function (sec) {
+    var id = sec.dataset.issue;
+    var title = sec.querySelector(":scope > h2");
+    labels[id] = title ? title.textContent.replace(/^\s*\d+\s*/, "").trim() : id;
+    if (title) { var hp = document.createElement("span"); hp.className = "h-pick none"; hp.textContent = "–"; title.appendChild(hp); }
+    issues.push(id);
+    var row = sec.querySelector(".row");
+    var hasKeep = false;
+
+    sec.querySelectorAll(".col").forEach(function (col) {
+      var chip = col.querySelector(".cap .pick");
+      if (!chip) return;
+      var text = chip.textContent.trim();
+      if (text === "NOW") {
+        if (sec.dataset.keep === "drawn") return;
+        tag(col, id + "-keep", id);
+        hasKeep = true;
+        return;
+      }
+      if (!/^\d+[A-Za-z]/.test(text)) return;
+      tag(col, text, id);
+    });
+
+    if (!hasKeep && sec.dataset.keep !== "drawn" && row) {
+      var k = document.createElement("div");
+      k.className = "col keep";
+      k.innerHTML = '<div class="keepcard">=</div><div class="cap"><span class="pick">keep</span></div>';
+      row.appendChild(k);
+      tag(k, id + "-keep", id);
+    }
+
+    var ta = document.createElement("textarea");
+    ta.className = "notes";
+    ta.dataset.issue = id;
+    ta.placeholder = "Notes";
+    ta.setAttribute("aria-label", "Notes on " + id + " " + labels[id]);
+    ta.value = state.notes[id] || "";
+    ta.addEventListener("input", function () {
+      if (ta.value.trim()) state.notes[id] = ta.value; else delete state.notes[id];
+      save();
+      render();
+    });
+    sec.appendChild(ta);
+  });
+
+  function ownText(el) {
+    var t = "";
+    for (var i = 0; i < el.childNodes.length; i++) if (el.childNodes[i].nodeType === 3) t += el.childNodes[i].nodeValue;
+    return t.replace(/\s+/g, " ").trim();
+  }
+  function sig(el) {
+    var cls = (el.getAttribute("class") || "").split(/\s+/).filter(Boolean).sort().join(".");
+    return el.tagName + "|" + cls + "|" + ownText(el) + "|" + (el.getAttribute("src") || "") + (el.getAttribute("d") || "");
+  }
+  function paint(el) {
+    var cs = getComputedStyle(el);
+    return cs.color + "|" + cs.backgroundColor + "|" + cs.borderTopColor;
+  }
+  function bodyOf(card) { return card.querySelector(".screen, [data-baseline]") || card; }
+  var baseSigs = {};
+  function baselineOf(sec, hovered) {
+    var b = sec.querySelector("[data-baseline]") || sec.querySelector(".col.now");
+    if (!b) b = Array.prototype.filter.call(sec.querySelectorAll(".col[data-opt]"), function (c) { return c !== hovered && !c.classList.contains("keep"); })[0];
+    return b && b !== hovered ? b : null;
+  }
+  function sigsOf(root) {
+    var m = {};
+    root.querySelectorAll("*").forEach(function (el) { var k = sig(el); m[k] = (m[k] || 0) + 1; });
+    return m;
+  }
+  function flashDiff(card) {
+    var sec = card.closest(".issue");
+    if (!sec || card.classList.contains("keep")) return;
+    var base = baselineOf(sec, card);
+    if (!base) return;
+    var key = sec.dataset.issue + ":" + (base.dataset.opt || "base");
+    var left = Object.assign({}, baseSigs[key] || (baseSigs[key] = sigsOf(bodyOf(base))));
+    var root = bodyOf(card);
+    var hits = [];
+    root.querySelectorAll("*").forEach(function (el) {
+      if (el.closest(".tick, .diff-flash")) return;
+      var k = sig(el);
+      if (left[k] > 0) { left[k]--; return; }
+      if (hits.some(function (h) { return h.contains(el); })) return;
+      var r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return;
+      hits.push(el);
+    });
+    if (!hits.length) {
+      var was = bodyOf(base).querySelectorAll("*"), now = root.querySelectorAll("*");
+      if (was.length === now.length) {
+        for (var i = 0; i < now.length; i++) {
+          var el = now[i];
+          if (el.closest(".tick, .diff-flash")) continue;
+          if (paint(was[i]) === paint(el)) continue;
+          if (hits.some(function (h) { return h.contains(el); })) continue;
+          var r2 = el.getBoundingClientRect();
+          if (r2.width < 2 || r2.height < 2) continue;
+          hits.push(el);
+        }
+      }
+    }
+    card.querySelectorAll(".diff-flash").forEach(function (f) { f.remove(); });
+    var cr = card.getBoundingClientRect();
+    hits.slice(0, 80).forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      var f = document.createElement("div");
+      f.className = "diff-flash";
+      f.style.left = (r.left - cr.left - 2) + "px";
+      f.style.top = (r.top - cr.top - 2) + "px";
+      f.style.width = (r.width + 4) + "px";
+      f.style.height = (r.height + 4) + "px";
+      card.appendChild(f);
+      setTimeout(function () { f.remove(); }, 500);
+    });
+  }
+  Object.keys(cards).forEach(function (code) {
+    cards[code].addEventListener("mouseenter", function () { flashDiff(cards[code]); });
+  });
+
+  var drawn = Object.keys(cards).sort();
+  var mapped = [];
+  Object.keys(map).forEach(function (id) { Object.keys(map[id].options || {}).forEach(function (c) { mapped.push(c); }); });
+  mapped.sort();
+  if (drawn.join(" ") !== mapped.join(" ")) console.warn("decision-map mismatch: drawn [" + drawn.join(" ") + "] vs map [" + mapped.join(" ") + "]");
+
+  Object.keys(state.picks).forEach(function (id) { if (!cards[state.picks[id]]) delete state.picks[id]; });
+
+  function choose(code) {
+    var id = issueOf(code);
+    if (state.picks[id] === code) delete state.picks[id]; else state.picks[id] = code;
+    save();
+    render();
+  }
+
+  function fullAnswer() {
+    var out = issues.filter(function (id) { return state.picks[id]; })
+      .map(function (id) { return state.picks[id]; }).join("  ");
+    var notes = issues.filter(function (id) { return state.notes[id] && state.notes[id].trim(); })
+      .map(function (id) { return id + " (" + labels[id] + "): " + state.notes[id].trim().replace(/\s*\n\s*/g, " / "); });
+    if (notes.length) out += (out ? "\n\n" : "") + notes.join("\n");
+    return out;
+  }
+
+  function chipText(code) { return /-keep$/.test(code) ? "keep" : code; }
+
+  function render() {
+    Object.keys(cards).forEach(function (code) {
+      var on = state.picks[issueOf(code)] === code;
+      cards[code].classList.toggle("picked", on);
+      cards[code].setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    issues.forEach(function (id) {
+      var hp = document.querySelector('.issue[data-issue="' + id + '"] > h2 .h-pick');
+      if (hp) { hp.textContent = state.picks[id] ? chipText(state.picks[id]) : "–"; hp.classList.toggle("none", !state.picks[id]); }
+    });
+    var picked = issues.filter(function (id) { return state.picks[id]; }).length;
+    document.getElementById("count").textContent = picked + " / " + issues.length;
+    document.getElementById("answer").value = fullAnswer();
+  }
+
+  var flashTimer;
+  function flash(msg, hold) {
+    var t = document.getElementById("copy-label");
+    t.textContent = msg;
+    clearTimeout(flashTimer);
+    if (!hold) flashTimer = setTimeout(function () { t.textContent = "Copy my picks"; }, 2000);
+  }
+
+  var answer = document.getElementById("answer");
+  function hideAnswer() {
+    if (!answer.classList.contains("show")) return;
+    answer.classList.remove("show");
+    answer.tabIndex = -1;
+    flash("Copy my picks");
+  }
+  answer.addEventListener("blur", hideAnswer);
+  answer.addEventListener("keydown", function (ev) { if (ev.key === "Escape") answer.blur(); });
+  answer.addEventListener("copy", function () { setTimeout(function () { answer.blur(); flash("Copied"); }, 0); });
+
+  function fallbackCopy() {
+    var back = document.activeElement;
+    answer.focus({ preventScroll: true });
+    answer.select();
+    var ok = false;
+    try { ok = document.execCommand("copy"); } catch (e) {}
+    if (ok) {
+      answer.blur();
+      if (back && back.focus) back.focus({ preventScroll: true });
+      flash("Copied");
+      return;
+    }
+    answer.classList.add("show");
+    answer.tabIndex = 0;
+    answer.focus({ preventScroll: true });
+    answer.select();
+    flash("Selected: press Ctrl or ⌘ C", true);
+  }
+
+  document.getElementById("copy").addEventListener("click", function () {
+    var text = fullAnswer();
+    if (!text) { flash("Nothing picked"); return; }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { flash("Copied"); }, fallbackCopy);
+    } else fallbackCopy();
+  });
+
+  var PREF = "design-options:prefs";
+  var prefs = {};
+  try { prefs = JSON.parse(localStorage.getItem(PREF) || "{}"); } catch (e) {}
+  function savePrefs() { try { localStorage.setItem(PREF, JSON.stringify(prefs)); } catch (e) {} }
+  function isBlack() {
+    if (prefs.bg) return prefs.bg === "black";
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  }
+  function applyPrefs() {
+    if (prefs.bg) document.documentElement.dataset.bg = prefs.bg; else delete document.documentElement.dataset.bg;
+    var b = document.getElementById("bg-toggle");
+    b.title = isBlack() ? "White background" : "Black background";
+    b.setAttribute("aria-label", b.title);
+  }
+  document.getElementById("bg-toggle").addEventListener("click", function () {
+    prefs.bg = isBlack() ? "white" : "black"; savePrefs(); applyPrefs();
+  });
+  applyPrefs();
+
+  render();
+})();
+</script>
+<script>
+(function () {
+  var HEAT = ['#4ade80', '#fbbf24', '#f87171'];
+  var N = 90, WINDOW = 900;
+  var seed = 7;
+  function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+  function gen(f) { var a = []; for (var i = 0; i < N; i++) a.push(Math.max(0, Math.min(100, f(i)))); return a; }
+  var D = {
+    cpu: gen(function (i) { if (i >= 24 && i <= 29) return 88 + rnd() * 9; if (i === 30) return 62; if (i === 31) return 37; var s = (i === 52 || i === 63) ? 35 + rnd() * 25 : (i % 11 === 5 ? 18 + rnd() * 14 : 0); return 9 + rnd() * 9 + s; }),
+    mem: gen(function (i) { return (i < 50 ? 60 : 55) + (i < 50 ? rnd() * 4 : rnd() * 0.6); }),
+    down: gen(function (i) { return i === 20 || i === 54 ? 70 + rnd() * 25 : i % 9 === 3 ? 18 + rnd() * 30 : rnd() * 5; }),
+    up: gen(function (i) { return i === 22 || i === 54 ? 40 + rnd() * 40 : i % 13 === 6 ? 10 + rnd() * 18 : rnd() * 6; }),
+    dr: gen(function (i) { return i === 33 || i === 58 ? 75 + rnd() * 20 : i % 7 === 2 ? 12 + rnd() * 30 : rnd() * 3; }),
+    dw: gen(function (i) { return i === 60 ? 85 : i % 10 === 4 ? 6 + rnd() * 10 : rnd() * 3; }),
+    gpu: gen(function (i) { return i > 14 && i < 30 ? 45 + rnd() * 30 : i % 3 === 0 ? 25 + rnd() * 25 : rnd() * 8; }),
+    bat: gen(function (i) { return 38 + 14 * Math.sin(i / 6) * Math.exp(-i / 60) + 10 * Math.exp(-Math.pow((i - 40) / 4, 2)); })
+  };
+  function rate(b) { return b >= 1e6 ? (b / 1e6).toFixed(1) + 'M' : b >= 1e3 ? Math.round(b / 1e3) + 'K' : Math.round(b) + 'B'; }
+  var AX = { cpu: ['100%', '50%'], mem: ['48G', '24G'], down: ['9.0M/s', '4.5M/s'], up: ['957K/s', '478K/s'], dr: ['223M/s', '111M/s'], dw: ['630M/s', '315M/s'], gpu: ['100%', '50%'] };
+  var HEAD = {
+    cpu: function (i) { return [Math.round(D.cpu[i]) + '%', '']; },
+    mem: function (i) { return [(D.mem[i] / 100 * 48).toFixed(1), ' GB']; },
+    net: function (i) { return ['↓' + rate(D.down[i] / 100 * 9.0e6), ' ↑' + rate(D.up[i] / 100 * 957e3)]; },
+    disk: function (i) { return ['R ' + rate(D.dr[i] / 100 * 223e6), ' W ' + rate(D.dw[i] / 100 * 630e6)]; },
+    gpu: function (i) { return [Math.round(D.gpu[i]) + '%', '']; },
+    energy: function (i) { return [(D.bat[i] / 100 * 80).toFixed(1) + ' W', '']; }
+  };
+  function ago(i) {
+    var s = Math.round((N - 1 - i) / (N - 1) * WINDOW);
+    if (s < 1) return 'now';
+    return (s >= 60 ? Math.floor(s / 60) + 'm ' : '') + (s % 60) + 's ago';
+  }
+  function heat(v) { return v < 50 ? HEAT[0] : v < 80 ? HEAT[1] : HEAT[2]; }
+  function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
+  function geom(cv) {
+    var w = cv.clientWidth, h = cv.clientHeight, pad = h > 80 ? 3 : 1.5;
+    return { w: w, h: h, x: function (i) { return i * w / (N - 1); }, y: function (v) { return pad + (h - 2 * pad) * (1 - v / 100); } };
+  }
+  function draw(cv, mark) {
+    var dpr = window.devicePixelRatio || 1, G = geom(cv), w = G.w, h = G.h, src = cv.dataset.src, a = D[src], flat = src === 'bat';
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.strokeStyle = '#2b2b2b'; g.lineWidth = 1; g.setLineDash([2, 3]);
+    (flat ? [0.5] : [0.25, 0.5, 0.75]).forEach(function (f) { var y = Math.round(h * f) + 0.5; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); });
+    g.setLineDash([]);
+    var st = HEAT[0];
+    if (!flat) {
+      st = g.createLinearGradient(0, h, 0, 0);
+      st.addColorStop(0, HEAT[0]); st.addColorStop(0.5, HEAT[0]); st.addColorStop(0.62, HEAT[1]); st.addColorStop(0.8, HEAT[1]); st.addColorStop(0.92, HEAT[2]);
+    }
+    var fl = g.createLinearGradient(0, 0, 0, h);
+    fl.addColorStop(0, rgba(flat ? HEAT[0] : HEAT[1], 0.22)); fl.addColorStop(1, rgba(HEAT[0], 0));
+    g.beginPath(); a.forEach(function (v, i) { g[i ? 'lineTo' : 'moveTo'](G.x(i), G.y(v)); });
+    g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fillStyle = fl; g.fill();
+    g.beginPath(); a.forEach(function (v, i) { g[i ? 'lineTo' : 'moveTo'](G.x(i), G.y(v)); });
+    g.lineWidth = h > 80 ? 1.6 : 1.25; g.lineJoin = 'round'; g.strokeStyle = st; g.stroke();
+    if (AX[src] && h >= 40 && w >= 90) {
+      g.font = '9px ui-monospace, "SF Mono", Menlo, monospace'; g.textBaseline = 'middle'; g.textAlign = 'left';
+      [[AX[src][0], 6], [AX[src][1], Math.round(h / 2)]].forEach(function (l) {
+        var tw = g.measureText(l[0]).width;
+        g.fillStyle = 'rgba(23,23,23,.78)'; g.fillRect(0, l[1] - 6, tw + 4, 12);
+        g.fillStyle = '#8d8778'; g.fillText(l[0], 2, l[1]);
+      });
+    }
+    if (mark === null) return;
+    var x = G.x(mark), y = G.y(a[mark]), c = flat ? HEAT[0] : heat(a[mark]);
+    g.strokeStyle = 'rgba(228,220,200,.5)'; g.lineWidth = 1;
+    var lx = Math.min(w - 0.5, Math.max(0.5, Math.round(x) + 0.5));
+    g.beginPath(); g.moveTo(lx, 0); g.lineTo(lx, h); g.stroke();
+    g.beginPath(); g.arc(x, y, 3.6, 0, Math.PI * 2); g.fillStyle = '#171717'; g.fill();
+    g.beginPath(); g.arc(x, y, 2.6, 0, Math.PI * 2); g.fillStyle = c; g.fill();
+  }
+  function paint(scr) {
+    var hv = scr._hover, mode = scr.dataset.time;
+    scr.querySelectorAll('.am-tag').forEach(function (t) { t.remove(); });
+    scr.querySelectorAll('.am-big').forEach(function (b) { if (b.dataset.live) b.innerHTML = b.dataset.live; });
+    scr.querySelectorAll('.am-r').forEach(function (r) { r.textContent = ''; });
+    var home = hv ? hv.cv.closest('.am-tile') : null;
+    scr.querySelectorAll('canvas').forEach(function (cv) { draw(cv, home && cv.closest('.am-tile') === home ? hv.i : null); });
+    if (!hv) return;
+    var big = home.querySelector('.am-big'), parts = HEAD[home.dataset.tile](hv.i), when = ago(hv.i);
+    if (!big.dataset.live) big.dataset.live = big.innerHTML;
+    var beside = mode === 'mixed' && home.classList.contains('hero');
+    big.innerHTML = parts[0] + '<u>' + parts[1] + (beside ? ' · ' + when : '') + '</u>';
+    if (mode === 'title' || (mode === 'mixed' && !beside)) home.querySelector('.am-r').textContent = when;
+    if (mode === 'foot') {
+      var G = geom(hv.cv), t = document.createElement('div');
+      t.className = 'am-tag'; t.textContent = when;
+      hv.cv.parentNode.appendChild(t);
+      t.style.left = Math.max(0, Math.min(G.w - t.offsetWidth, G.x(hv.i) - t.offsetWidth / 2)) + 'px';
+      t.style.top = (G.h - t.offsetHeight) + 'px';
+    }
+  }
+  document.querySelectorAll('.screen.am').forEach(function (scr) {
+    function preset() {
+      var cv = scr.dataset.psrc ? scr.querySelector('canvas[data-src="' + scr.dataset.psrc + '"]') : null;
+      scr._hover = cv ? { cv: cv, i: Number(scr.dataset.pi) } : null;
+      paint(scr);
+    }
+    preset();
+    if (scr.dataset.time === 'none') return;
+    scr.addEventListener('pointermove', function (ev) {
+      var plot = ev.target.closest('.am-plot');
+      if (!plot) return;
+      var cv = plot.querySelector('canvas'), r = cv.getBoundingClientRect();
+      var i = Math.max(0, Math.min(N - 1, Math.round((ev.clientX - r.left) / r.width * (N - 1))));
+      if (scr._hover && scr._hover.cv === cv && scr._hover.i === i) return;
+      scr._hover = { cv: cv, i: i };
+      paint(scr);
+    });
+    scr.addEventListener('pointerleave', preset);
+  });
+})();
+</script>
+</body>
+</html>

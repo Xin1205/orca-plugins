@@ -55,11 +55,11 @@
   function ts() { return TEXT_SCALE[prefs.text] }
   if (prefs.open !== 'last') prefs.tab = prefs.open
 
-  var data = { boot: null, sample: null, health: null, procs: null, seq: 0, at: 0, windowed: false, tot: [], mem: [], down: [], up: [], gpu: [], dr: [], dw: [], bat: [], watts: [], core: [], norms: {} }
+  var data = { boot: null, sample: null, health: null, procs: null, seq: 0, at: 0, windowed: false, tot: [], mem: [], down: [], up: [], gpu: [], dr: [], dw: [], bat: [], watts: [], wattsAgo: [], core: [], norms: {} }
   var view = {
     paused: false, settings: false, sort: prefs.sort, query: '', ask: null, askMsg: '', stuck: false, gone: {}, error: '', busy: false,
     menu: null, colMenu: null, heroMenu: null, open: null, unselect: null, copied: null, holding: false, sel: null, drag: null, dragged: false, fitted: [],
-    glyph: 7.8, seen: {}, rows: 150, toastSeen: 0, cleanup: { kind: 'rest', n: null, count: 0 }, cleanupStarting: false, cleanupErr: '', cleanupErrAt: 0, hmsg: '', hmsgAt: 0, pointer: false, composing: false, hoverList: false, order: null, pending: false, dirty: true
+    glyph: 7.8, seen: {}, rows: 150, toastSeen: 0, cleanup: { kind: 'rest', n: null, count: 0 }, cleanupStarting: false, cleanupErr: '', cleanupErrAt: 0, hmsg: '', hmsgAt: 0, pointer: false, composing: false, hoverList: false, order: null, pending: false, dirty: true, hover: null
   }
   var palette = { primary: '#e6e6e6', secondary: '#a3a3a3', grid: '#1f1f1f', bg: '#000000' }
 
@@ -175,6 +175,7 @@
     })
     if (r.sample.battery && (!data.sample || r.sample.seq !== data.sample.seq)) push(data.bat, r.sample.battery.percent)
     data.watts = r.sample.power ? r.sample.power.trail.slice(-WATTS_POINTS) : []
+    data.wattsAgo = r.sample.power && r.sample.power.trailAgo ? r.sample.power.trailAgo.slice(-WATTS_POINTS) : []
     data.sample = r.sample
     data.health = r.health || null
     data.norms = {}
@@ -306,7 +307,7 @@
     return '<div class="hc"><div class="big num">' + big + '</div>' + (a ? '<div class="chips">' + a + '</div>' : '') + (b ? '<div class="chips mut">' + b + '</div>' : '') + '</div>'
   }
 
-  function cap(text, value) { return '<div class="cap"><span>' + text + '</span><span class="num">' + value + '</span></div>' }
+  function cap(text, value, src) { return '<div class="cap"' + (src ? ' data-cap="' + src + '"' : '') + '><span>' + text + '</span><span class="num">' + value + '</span></div>' }
 
   function cpuBody(layout) {
     var s = data.sample
@@ -365,7 +366,7 @@
       chip('Received', Fmt.bytes(n.rx)),
       chip('Sent', Fmt.bytes(n.tx)),
       chip('Packets', n.packetsIn === null ? null : Fmt.count(n.packetsIn) + ' / ' + Fmt.count(n.packetsOut))
-    ]) + cap('↓ Download', Fmt.rate(n.down)) + graph(layout, 'down', 'down', 2, null, true) + cap('↑ Upload', Fmt.rate(n.up)) + graph(layout, 'up', 'up', 2)
+    ]) + cap('↓ Download', Fmt.rate(n.down), 'down') + graph(layout, 'down', 'down', 2, null, true) + cap('↑ Upload', Fmt.rate(n.up), 'up') + graph(layout, 'up', 'up', 2)
   }
 
   function diskBody(layout) {
@@ -381,7 +382,7 @@
       chip('Written', some(d.writeBytes, Fmt.bytes)),
       chip('Ops', d.readOps === null ? null : Fmt.count(d.readOps) + ' / ' + Fmt.count(d.writeOps))
     ]) + meter(f * 100, tone('disk', f))
-    if (io) html += cap('Read', Fmt.rate(d.read)) + graph(layout, 'dr', 'disk', 2, null, true) + cap('Write', Fmt.rate(d.write)) + graph(layout, 'dw', 'dw', 2)
+    if (io) html += cap('Read', Fmt.rate(d.read), 'dr') + graph(layout, 'dr', 'disk', 2, null, true) + cap('Write', Fmt.rate(d.write), 'dw') + graph(layout, 'dw', 'dw', 2)
     return html
   }
 
@@ -1141,13 +1142,100 @@
     }
   }
 
+  var PAIR = { down: 'up', up: 'down', dr: 'dw', dw: 'dr' }
+  var shown = { key: null, els: [] }
+
+  function valueAt(src, back) {
+    var arr = src.indexOf('core') === 0 ? data.core[Number(src.slice(4))] || [] : data[src] || []
+    var v = arr[arr.length - 1 - back]
+    return v === undefined ? null : v
+  }
+
+  function secondsBack(src, back) {
+    if (src === 'watts') {
+      var age = data.wattsAgo[data.wattsAgo.length - 1 - back]
+      return typeof age === 'number' ? age : null
+    }
+    if (src === 'bat' || !data.windowed) return back * prefs.rate / 1000
+    return back * prefs.hist / WINDOW_POINTS
+  }
+
+  function scrubParts(src, back) {
+    var total = data.sample.memory.total
+    function v(k) { return valueAt(k, back) }
+    function rate(k) { var x = v(k); return x === null ? '–' : Fmt.rate(x) }
+    if (src === 'tot' || src === 'gpu') return { main: Fmt.pct(v(src)), sub: '' }
+    if (src === 'mem') return { main: Fmt.gib(v('mem') / 100 * total), sub: ' / ' + Math.round(total / 1073741824) + ' GB' }
+    if (src === 'down' || src === 'up') return { main: '↓' + short(v('down')), sub: ' ↑' + short(v('up')), page: '↓ ' + rate('down') + '<u>  </u>↑ ' + rate('up') }
+    if (src === 'dr' || src === 'dw') return { main: 'R ' + short(v('dr')), sub: ' W ' + short(v('dw')), page: 'R ' + rate('dr') + '<u>  </u>W ' + rate('dw') }
+    if (src === 'watts') return { main: Fmt.watts(v('watts')) + ' W', sub: '' }
+    if (src === 'bat') return { main: Math.round(v('bat')) + '%', sub: '' }
+    return null
+  }
+
+  function unscrub() {
+    shown.els.forEach(function (p) { p[0].innerHTML = p[1] })
+    shown.els = []
+    shown.key = null
+  }
+
+  function put(el, html) {
+    if (!el) return
+    shown.els.push([el, el.innerHTML])
+    el.innerHTML = html
+  }
+
+  function scrub(cv, hit) {
+    var key = cv && hit && data.sample ? cv.dataset.src + ':' + hit.back + ':' + data.sample.seq + ':' + prefs.clock : null
+    if (key === shown.key && (!key || (shown.els.length && shown.els[0][0].isConnected))) return
+    unscrub()
+    if (!key) return
+    var src = cv.dataset.src
+    var back = hit.back
+    if (valueAt(src, back) === null) return
+    var sec = secondsBack(src, back)
+    var when = sec === null ? '' : esc(prefs.clock ? Fmt.clockLabel(sec, Date.now()) : Fmt.agoLabel(sec))
+    var dot = when ? ' · ' + when : ''
+    shown.key = key
+    if (src.indexOf('core') === 0) {
+      var row = cv.closest('.cs')
+      put(row && row.querySelector('.cp'), Fmt.pct(valueAt(src, back)))
+      put(root.querySelector('.cnote'), 'Cores · 0–100%' + dot)
+      return
+    }
+    var parts = scrubParts(src, back)
+    if (!parts) return
+    var tile = cv.closest('.tile')
+    if (tile) {
+      var hero = tile.classList.contains('big')
+      put(tile.querySelector('.tv'), parts.main + '<u>' + parts.sub + (hero ? dot : '') + '</u>')
+      var sh = tile.querySelector('.sh')
+      if (!hero && when && sh) put(sh, sh.innerHTML + '<span class="r">' + when + '</span>')
+      return
+    }
+    var sec0 = cv.closest('.sec')
+    if (!sec0) return
+    var big = sec0.querySelector('.hc .big')
+    if (!parts.page) { put(big, parts.main + '<u>' + parts.sub + dot + '</u>'); return }
+    put(big, parts.page)
+    sec0.querySelectorAll('.cap[data-cap]').forEach(function (c) {
+      var x = valueAt(c.dataset.cap, back)
+      put(c, '<span>' + esc(c.firstChild.textContent) + dot + '</span><span class="num">' + (x === null ? '–' : Fmt.rate(x)) + '</span>')
+    })
+  }
+
   function drawAll(progress) {
+    var hv = view.hover
+    var over = null
+    var hit = null
     root.querySelectorAll('canvas[data-src]').forEach(function (cv) {
       var kind = cv.dataset.kind
+      var marked = !!hv && (cv.dataset.src === hv.src || PAIR[cv.dataset.src] === hv.src)
       var spark = cv.dataset.xl === '0'
       var slow = kind === 'bat' || kind === 'watts'
       var live = slow || !data.windowed
-      Graph.draw(cv, series(cv.dataset.src), {
+      var res = Graph.draw(cv, series(cv.dataset.src), {
+        markX: marked ? hv.x : null,
         axes: axes(cv.dataset.src, cv.dataset.xl !== '0', !!cv.dataset.big && !cv.dataset.nospan),
         text: palette.secondary,
         bg: palette.bg,
@@ -1163,14 +1251,25 @@
         rule: palette.grid,
         ts: ts()
       })
+      if (marked && cv.dataset.src === hv.src) { over = cv; hit = res }
     })
+    scrub(over, hit)
+  }
+
+  function setHover(next) {
+    var was = view.hover
+    if (!was && !next) return
+    if (was && next && was.src === next.src && was.x === next.x) return
+    view.hover = next
+    view.dirty = true
   }
 
   function frame() {
     var progress = (performance.now() - data.at) / prefs.rate
-    if (!view.paused && !document.hidden && (view.dirty || progress < 1.05)) {
-      drawAll(progress)
-      view.dirty = progress < 1.05
+    var live = !view.paused
+    if (!document.hidden && (view.dirty || (live && progress < 1.05))) {
+      drawAll(live ? progress : 1)
+      view.dirty = live && progress < 1.05
     }
     requestAnimationFrame(frame)
   }
@@ -1522,8 +1621,10 @@
     if (tip.el) { tip.el.remove(); tip.el = null }
   }
   root.addEventListener('mousemove', function (ev) {
+    var chart = ev.target.matches('canvas[data-src]') && !view.drag && !view.heroMenu ? ev.target : null
+    setHover(chart ? { src: chart.dataset.src, x: ev.clientX - chart.getBoundingClientRect().left } : null)
     var a = ev.target.closest('td.pid a')
-    var tl = a ? null : ev.target.closest('.tile[data-tile]:not(.big)')
+    var tl = a || chart ? null : ev.target.closest('.tile[data-tile]:not(.big)')
     var tb = a || tl ? null : ev.target.closest('.ptools .tool')
     var pid = a ? 'pid:' + a.dataset.copy : tl ? 'tile:' + tl.dataset.tile : tb ? 'btn:' + tb.dataset.name : null
     var text = a ? 'Click to copy' : tl ? 'Right-click to make it the hero' : tb ? tb.dataset.name : ''
@@ -1548,6 +1649,9 @@
     }, wait)
   })
   root.addEventListener('mouseleave', hideTip)
+  root.addEventListener('mouseleave', function () { setHover(null) })
+  root.addEventListener('pointerdown', function () { setHover(null) })
+  root.addEventListener('keydown', function () { setHover(null) })
   function loadMore() {
     if (!data.procs || view.rows >= data.procs.length) return
     view.rows += PAGE_ROWS
