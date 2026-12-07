@@ -123,10 +123,13 @@ test('sampler: each new power reading joins the trail, and a repeat of the same 
   let now = 1000
   const sampler = createSampler({ provider, cpus: () => [{ user: 1, nice: 0, sys: 1, idle: 8, irq: 0 }], space: async () => null, settle: 0, selfPids: [], clock: () => now })
   const read = async () => { await new Promise((r) => setTimeout(r, 80)); return (await sampler.read({ interval: 100 })).sample.power }
-  assert.deepEqual(await read(), { watts: 10, source: 'battery', adapter: null, trail: [10] })
+  assert.deepEqual(await read(), { watts: 10, source: 'battery', adapter: null, trail: [10], trailAgo: [0] })
   assert.deepEqual((await read()).trail, [10])
+  now += 45 * 1000
   power = { watts: 12, source: 'battery', adapter: null }
-  assert.deepEqual((await read()).trail, [10, 12])
+  const second = await read()
+  assert.deepEqual(second.trail, [10, 12])
+  assert.deepEqual(second.trailAgo, [45, 0])
   now += 31 * 60 * 1000
   power = { watts: 14, source: 'battery', adapter: null }
   assert.deepEqual((await read()).trail, [14])

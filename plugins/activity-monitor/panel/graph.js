@@ -32,11 +32,32 @@
     return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'
   }
 
+  function curveY(r, x) {
+    if (x <= r[0][0] || r.length === 1) return r[0][1]
+    var last = r[r.length - 1]
+    if (x >= last[0]) return last[1]
+    var p0 = r[0]
+    for (var i = 1; i < r.length - 1; i++) {
+      var c = r[i]
+      var p1 = [(c[0] + r[i + 1][0]) / 2, (c[1] + r[i + 1][1]) / 2]
+      if (x <= p1[0]) {
+        var A = p0[0] - 2 * c[0] + p1[0]
+        var B = 2 * (c[0] - p0[0])
+        var C = p0[0] - x
+        var t = Math.abs(A) < 1e-9 ? (B ? -C / B : 0) : (-B + Math.sqrt(Math.max(0, B * B - 4 * A * C))) / (2 * A)
+        t = F.clamp(t, 0, 1)
+        return (1 - t) * (1 - t) * p0[1] + 2 * (1 - t) * t * c[1] + t * t * p1[1]
+      }
+      p0 = p1
+    }
+    return p0[1] + (last[1] - p0[1]) * ((x - p0[0]) / (last[0] - p0[0] || 1))
+  }
+
   function draw(cv, arr, o) {
     var dpr = root.devicePixelRatio || 1
     var w = cv.clientWidth
     var h = cv.clientHeight
-    if (!w || !h) return
+    if (!w || !h) return null
     var pw = Math.round(w * dpr)
     var ph = Math.round(h * dpr)
     if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph }
@@ -56,7 +77,10 @@
       })
       g.setLineDash([])
     }
-    if (a.length < 2) { labels(); return }
+    if (a.length < 2) { labels(); return null }
+    var marked = typeof o.markX === 'number'
+    var markX = marked ? F.clamp(o.markX, 0, w) : 0
+    var hit = null
     var e = 1 - Math.pow(1 - F.clamp(o.progress, 0, 1), 3)
     var dx = w / (n - 1)
     var pad = o.big ? 3 : 1.5
@@ -66,13 +90,13 @@
     if (o.line === 'bars') {
       bars()
       labels()
-      return
+      return hit
     }
     var runs = []
     var run = null
-    pts.forEach(function (p) {
+    pts.forEach(function (p, i) {
       if (!p) { run = null; return }
-      if (!run) { run = []; runs.push(run) }
+      if (!run) { run = []; run.from = i; runs.push(run) }
       run.push(p)
     })
     var stroke, fillTop, fillBot
@@ -112,12 +136,33 @@
       g.beginPath(); g.arc(tx, ty, 5, 0, Math.PI * 2); g.fillStyle = rgba(dot, 0.18); g.fill()
       g.beginPath(); g.arc(tx, ty, 2.6, 0, Math.PI * 2); g.fillStyle = dot; g.fill()
     }
+    if (marked) {
+      var at = null
+      runs.forEach(function (r) { if (markX >= r[0][0] - dx / 2 && markX <= r[r.length - 1][0] + dx / 2) at = r })
+      if (at) {
+        var mx = F.clamp(markX, at[0][0], at[at.length - 1][0])
+        var my = curveY(at, mx)
+        hit = { back: a.length - 1 - (at.from + F.clamp(Math.round((markX - at[0][0]) / dx), 0, at.length - 1)) }
+        cross(mx, my, o.heat ? F.heat(1 - my / h) : o.color)
+      } else cross(markX, null)
+    }
     labels()
+    return hit
+    function cross(x, y, color) {
+      var lx = F.clamp(Math.round(x) + 0.5, 0.5, w - 0.5)
+      g.beginPath(); g.moveTo(lx, 0); g.lineTo(lx, h)
+      g.lineWidth = 1; g.strokeStyle = rgba(o.text, 0.7); g.stroke()
+      if (y === null) return
+      g.beginPath(); g.arc(x, y, o.big ? 4.2 : 3.4, 0, Math.PI * 2); g.fillStyle = o.bg; g.fill()
+      g.beginPath(); g.arc(x, y, o.big ? 2.8 : 2.2, 0, Math.PI * 2); g.fillStyle = color; g.fill()
+    }
     function bars() {
       var k = dx < 3 ? Math.ceil(3 / dx) : 1
       var end = typeof o.end === 'number' ? o.end : a.length - 1
       var gap = Math.max(1, k * dx * 0.3)
       var group = null
+      var want = marked ? Math.round((markX - xAt(0)) / dx) : -1
+      var found = null
       function flush() {
         if (!group || group.max === null) return
         var f = F.clamp(group.max, 0, 100) / 100
@@ -126,14 +171,18 @@
         var top = yAt(group.max)
         g.fillStyle = o.heat ? F.heat(f) : rgba(o.color, 0.35 + 0.65 * f)
         g.fillRect(x0, top, Math.max(0.5, x1 - x0), h - top)
+        if (want >= group.from && want <= group.to) found = { at: group.at, top: top, color: o.heat ? F.heat(f) : o.color }
       }
       a.forEach(function (v, i) {
         var id = Math.floor((end - (a.length - 1 - i)) / k)
         if (!group || group.id !== id) { flush(); group = { id: id, from: i, to: i, max: null } }
         group.to = i
-        if (v !== null && v !== undefined && (group.max === null || v > group.max)) group.max = v
+        if (v !== null && v !== undefined && (group.max === null || v > group.max)) { group.max = v; group.at = i }
       })
       flush()
+      if (!marked) return
+      if (found) hit = { back: a.length - 1 - found.at }
+      cross(markX, found ? found.top : null, found ? found.color : null)
     }
     function labels() {
       if (!ax || h < 40 || w < 90) return
@@ -154,5 +203,5 @@
     }
   }
 
-  root.AMGraph = { braille: braille, draw: draw, rgba: rgba }
+  root.AMGraph = { braille: braille, draw: draw, rgba: rgba, curveY: curveY }
 })(typeof globalThis !== 'undefined' ? globalThis : this)

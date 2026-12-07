@@ -111,5 +111,18 @@
     return out
   }
 
-  root.AMFormat = { clockTicks: clockTicks,  clamp: clamp, gib: gib, memSize: memSize, diskSize: diskSize, total: total, rate: rate, pct: pct, cpu: cpu, count: count, bytes: bytes, duration: duration, fixed: fixed, watts: watts, gb: gb, heat: heat, heatColors: heatColors, setLight: setLight, norm: norm, visibleProcs: visibleProcs }
+  function agoLabel(sec) {
+    var s = Math.max(0, Math.round(sec))
+    if (s < 1) return 'now'
+    if (s < 60) return s + 's ago'
+    if (s < 3600) return Math.floor(s / 60) + 'm ' + (s % 60) + 's ago'
+    return Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm ago'
+  }
+
+  function clockLabel(sec, nowMs) {
+    var opts = sec < 3600 ? { hour: '2-digit', minute: '2-digit', second: '2-digit' } : { hour: '2-digit', minute: '2-digit' }
+    return new Date(nowMs - sec * 1000).toLocaleTimeString([], opts)
+  }
+
+  root.AMFormat = { agoLabel: agoLabel, clockLabel: clockLabel, clockTicks: clockTicks,  clamp: clamp, gib: gib, memSize: memSize, diskSize: diskSize, total: total, rate: rate, pct: pct, cpu: cpu, count: count, bytes: bytes, duration: duration, fixed: fixed, watts: watts, gb: gb, heat: heat, heatColors: heatColors, setLight: setLight, norm: norm, visibleProcs: visibleProcs }
 })(typeof globalThis !== 'undefined' ? globalThis : this)

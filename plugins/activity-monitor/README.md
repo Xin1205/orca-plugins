@@ -5,6 +5,7 @@ A live system monitor in Orca's right sidebar: CPU cores, memory, network, disk,
 ![The All, CPU and Processes tabs](media/screens.png)
 
 - **All** shows every section in one scroll. Each section also has its own tab, where its graphs fill the whole panel.
+- **Hover a graph** to read what it showed at that moment. A line and a dot mark the spot, and the big number above the graph becomes the value there, with how long ago it was (or the clock time, if time labels are set to Clock). Network and Disk read both of their lines together. Move away and the number is live again. This works on Smooth graphs, not Pixel.
 - **CPU** shows a bar per core on All and a graph per core on its page. Apple silicon and hybrid Intel cores are labeled P and E.
 - **Energy** shows how many watts the whole computer is drawing, labelled "from battery" or "from adapter", with the last 30 minutes as a graph. macOS reports a new figure about once a minute. Below it, apps are ranked by energy impact, which is a score and not watts. Computers that report no power figure show the battery level instead.
 - **Processes** can be filtered and sorted, and loads more rows as you scroll, so you can reach every process. To quit one, hover its row and press ×. It asks first, and it refuses Orca itself and system processes.
