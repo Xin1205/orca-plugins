@@ -80,7 +80,7 @@ export function createWindows(d: Deps, env: Record<string, string | undefined> =
     async quit(pid, force) {
       const out = await d.run('taskkill', force ? ['/F', '/PID', String(pid)] : ['/PID', String(pid)])
       if (out !== null) return { ok: true }
-      return { ok: false, reason: force ? 'Could not force quit it' : 'It did not accept a normal quit' }
+      return { ok: false, reason: force ? '無法強制結束' : '它不接受一般結束' }
     }
   }
 }

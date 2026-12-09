@@ -41,13 +41,13 @@ test('idle agent is picked, newest first', () => {
 test('blocked agents are never typed into', () => {
   const r = pickAgent([agent('t1', 'blocked', 99)])
   assert.equal(r.ok, false)
-  assert.match(r.reason, /permission prompt/)
+  assert.match(r.reason, /權限確認/)
 })
 
 test('busy-only and agents without a terminal give a reason', () => {
-  assert.match(pickAgent([agent('t1', 'working', 1)]).reason, /busy/)
-  assert.match(pickAgent([agent(null, 'done', 1)]).reason, /No agent/)
-  assert.match(pickAgent([]).reason, /No agent/)
+  assert.match(pickAgent([agent('t1', 'working', 1)]).reason, /忙碌/)
+  assert.match(pickAgent([agent(null, 'done', 1)]).reason, /沒有開啟中/)
+  assert.match(pickAgent([]).reason, /沒有開啟中/)
 })
 
 const block = (p) => {

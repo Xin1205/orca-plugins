@@ -18,7 +18,7 @@ function proc(pid, name, memGb, start = 'Thu Nov  6 09:00:00 2026') {
 test('calm machine reads ok with headroom', () => {
   const r = reading(0, 52, 1)
   assert.equal(rawLevel(r, 0), 'ok')
-  assert.equal(causeOf(r, 0), 'plenty of headroom')
+  assert.equal(causeOf(r, 0), '餘裕充足')
 })
 
 test('memory pressure warning alone is strained', () => {
@@ -28,7 +28,7 @@ test('memory pressure warning alone is strained', () => {
 test('pressure or swap trouble below the critical percent stays strained', () => {
   assert.equal(rawLevel(reading(0, 92, 4, 'warning'), 0.4 * GB), 'warn')
   assert.equal(rawLevel(reading(0, 80, 2, 'critical'), 0), 'warn')
-  assert.equal(causeOf(reading(0, 80, 2, 'critical'), 0), 'memory pressure high')
+  assert.equal(causeOf(reading(0, 80, 2, 'critical'), 0), '記憶體壓力偏高')
 })
 
 test('critical starts at the memory percent, 95 by default', () => {
@@ -41,7 +41,7 @@ test('critical starts at the memory percent, 95 by default', () => {
 test('full memory with fast swap growth is critical and says why', () => {
   const r = reading(0, 97, 9)
   assert.equal(rawLevel(r, 1.2 * GB), 'crit')
-  assert.equal(causeOf(r, 1.2 * GB), 'memory 97%, swap +1.2 GB/min')
+  assert.equal(causeOf(r, 1.2 * GB), '記憶體 97%、交換 +1.2 GB/分鐘')
 })
 
 test('busy CPU alone never raises the level', () => {
@@ -143,7 +143,7 @@ test('risk shows a toast, critical adds one notification, then quiet for 10 minu
   go('critical')
   const again = go('critical')
   assert.deepEqual(again.map((a) => a.kind).sort(), ['notify', 'toast'])
-  assert.match(again[0].body, /Google Chrome is using 14\.2 GB/)
+  assert.match(again[0].body, /Google Chrome 使用了 14\.2 GB/)
 })
 
 test('first jump straight to critical fires both toast and notification', () => {
@@ -213,18 +213,18 @@ test('raising the critical percent keeps 96% memory on Strained', () => {
     now += 3000
     h.push(reading(now, 96, 2, 'critical'))
   }
-  assert.equal(h.snapshot().word, 'Strained')
+  assert.equal(h.snapshot().word, '吃緊')
   h.setCritAt(95)
   for (let i = 0; i < 3; i++) {
     now += 3000
     h.push(reading(now, 96, 2, 'critical'))
   }
-  assert.equal(h.snapshot().word, 'Critical')
+  assert.equal(h.snapshot().word, '危急')
   assert.equal(h.snapshot().level, 'crit')
 })
 
 test('five words: Idle, Healthy, Busy, Strained, Critical', () => {
-  assert.deepEqual([...STEPS], ['Idle', 'Healthy', 'Busy', 'Strained', 'Critical'])
+  assert.deepEqual([...STEPS], ['閒置', '正常', '忙碌', '吃緊', '危急'])
   assert.equal(stepOf('ok', 4, 40), 0)
   assert.equal(stepOf('ok', 4, 75), 1)
   assert.equal(stepOf('ok', 30, 40), 1)
@@ -243,13 +243,13 @@ test('Busy uses CPU averaged over 10 seconds, so one spike stays Healthy', () =>
   }
   now += 3000
   h.push({ ...reading(now, 70, 1), total: 100 })
-  assert.equal(h.snapshot().word, 'Healthy')
+  assert.equal(h.snapshot().word, '正常')
   for (let i = 0; i < 4; i++) {
     now += 3000
     h.push({ ...reading(now, 70, 1), total: 95 })
   }
-  assert.equal(h.snapshot().word, 'Busy')
-  assert.match(h.snapshot().cause, /^CPU \d+% for 10s$/)
+  assert.equal(h.snapshot().word, '忙碌')
+  assert.match(h.snapshot().cause, /^CPU \d+% 持續 10 秒$/)
   assert.equal(h.snapshot().level, 'ok')
 })
 
@@ -261,8 +261,8 @@ test('the desktop notification is titled Critical', () => {
     h.push(reading(now, 96, 2, 'critical'))
   }
   const notify = h.alerts().find((a) => a.kind === 'notify')
-  assert.equal(notify.title, 'Critical')
-  assert.equal(h.snapshot().word, 'Critical')
+  assert.equal(notify.title, '危急')
+  assert.equal(h.snapshot().word, '危急')
 })
 
 test('top suspects: five, by memory, apps grouped with helpers', () => {
@@ -306,9 +306,9 @@ test('while the word holds during recovery the cause says easing off, not plenty
     now += 3000
     h.push(reading(now, 70, 1, 'warning'))
   }
-  assert.equal(h.snapshot().word, 'Strained')
+  assert.equal(h.snapshot().word, '吃緊')
   now += 3000
   h.push(reading(now, 50, 1, 'normal'))
-  assert.equal(h.snapshot().word, 'Strained')
-  assert.equal(h.snapshot().cause, 'easing off')
+  assert.equal(h.snapshot().word, '吃緊')
+  assert.equal(h.snapshot().cause, '正在緩和')
 })

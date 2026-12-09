@@ -79,11 +79,11 @@ const READY: AgentState[] = ['waiting', 'done']
 
 export function pickAgent(agents: AgentRow[]): Pick {
   const live = agents.filter((a) => a.terminalId)
-  if (!live.length) return { ok: false, reason: 'No agent chat is open in this workspace' }
+  if (!live.length) return { ok: false, reason: '這個工作區沒有開啟中的代理程式對話' }
   const ready = live.filter((a) => READY.includes(a.state)).sort((a, b) => b.stateStartedAt - a.stateStartedAt)
   if (!ready.length) {
     const blocked = live.some((a) => a.state === 'blocked')
-    return { ok: false, reason: blocked ? 'Your agent is waiting on a permission prompt' : 'Your agent is busy; try again when it finishes' }
+    return { ok: false, reason: blocked ? '你的代理程式正在等待權限確認' : '你的代理程式忙碌中，請待它完成後再試' }
   }
   const a = ready[0]
   return { ok: true, terminalId: a.terminalId as string, title: clean(a.title || a.agent || 'your agent', 40) }

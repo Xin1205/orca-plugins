@@ -44,7 +44,7 @@ export function clampCritAt(n: unknown, fallback = CRIT_AT): number {
   return Math.min(CRIT_MAX, Math.max(CRIT_MIN, Math.round(n)))
 }
 
-export const STEPS = ['Idle', 'Healthy', 'Busy', 'Strained', 'Critical'] as const
+export const STEPS = ['閒置', '正常', '忙碌', '吃緊', '危急'] as const
 export type Step = 0 | 1 | 2 | 3 | 4
 const CPU_WINDOW = 10_000
 
@@ -83,10 +83,10 @@ export function causeOf(r: Reading, rate: number | null, critAt = CRIT_AT): stri
   const at = clampCritAt(critAt)
   const mem = r.memory.total ? (r.memory.used / r.memory.total) * 100 : 0
   const parts: string[] = []
-  if (mem >= at || mem >= 90) parts.push('memory ' + Math.round(mem) + '%')
-  else if (r.pressure === 'critical' || r.pressure === 'warning') parts.push('memory pressure high')
-  if (rate !== null && rate >= 0.1 * GB) parts.push('swap +' + (rate / GB).toFixed(1) + ' GB/min')
-  return parts.join(', ') || 'plenty of headroom'
+  if (mem >= at || mem >= 90) parts.push('記憶體 ' + Math.round(mem) + '%')
+  else if (r.pressure === 'critical' || r.pressure === 'warning') parts.push('記憶體壓力偏高')
+  if (rate !== null && rate >= 0.1 * GB) parts.push('交換 +' + (rate / GB).toFixed(1) + ' GB/分鐘')
+  return parts.join('、') || '餘裕充足'
 }
 
 const HELPER = /(\s+(Helper|Web Content|WebContent|Renderer|GPU|Plugin|Networking|Utility)\b.*|\s*\(.*\))$/i
@@ -226,16 +226,16 @@ export function createHealth(clock: () => number = Date.now) {
     const t = clock()
     const out: Alert[] = []
     const cause = lastRaw ? causeOf(lastRaw, rate, critAt) : ''
-    const who = culprit && !isOrca(culprit.app) ? ' ' + culprit.app + ' is using ' + fmtGb(culprit.mem) + '.' : ''
-    const body = cause.charAt(0).toUpperCase() + cause.slice(1) + '.' + who
+    const who = culprit && !isOrca(culprit.app) ? culprit.app + ' 使用了 ' + fmtGb(culprit.mem) + '。' : ''
+    const body = cause + '。' + who
     if (RANK[now] >= RANK.risk && t - lastAlert.toast >= QUIET) {
       lastAlert.toast = t
       alertAt = t
-      out.push({ kind: 'toast', title: 'Memory almost full', body })
+      out.push({ kind: 'toast', title: '記憶體快滿了', body })
     }
     if (now === 'crit' && t - lastAlert.notify >= QUIET) {
       lastAlert.notify = t
-      out.push({ kind: 'notify', title: 'Critical', body })
+      out.push({ kind: 'notify', title: '危急', body })
     }
     return out
   }
@@ -255,7 +255,7 @@ export function createHealth(clock: () => number = Date.now) {
       level,
       step,
       word: STEPS[step],
-      cause: level !== 'ok' && raw === 'plenty of headroom' ? 'easing off' : step === 2 ? 'CPU ' + Math.round(cpu) + '% for 10s' : raw,
+      cause: level !== 'ok' && raw === '餘裕充足' ? '正在緩和' : step === 2 ? 'CPU ' + Math.round(cpu) + '% 持續 10 秒' : raw,
       memPct,
       swapPct: r && r.swap !== null && r.swapTotal ? Math.min(100, (r.swap / r.swapTotal) * 100) : null,
       swapRate: rate,

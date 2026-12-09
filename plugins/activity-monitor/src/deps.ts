@@ -85,8 +85,8 @@ export function signalQuit(pid: number, force = false): Promise<QuitResult> {
     return Promise.resolve({ ok: true })
   } catch (error) {
     const code = (error as { code?: string }).code
-    if (code === 'ESRCH') return Promise.resolve({ ok: false, reason: 'Already gone' })
-    return Promise.resolve({ ok: false, reason: code === 'EPERM' ? 'Not allowed: another user owns it' : 'Could not quit it' })
+    if (code === 'ESRCH') return Promise.resolve({ ok: false, reason: '已不存在' })
+    return Promise.resolve({ ok: false, reason: code === 'EPERM' ? '不允許：屬於其他使用者' : '無法結束' })
   }
 }
 

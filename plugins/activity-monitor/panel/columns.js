@@ -4,22 +4,22 @@
 
   var LIST = [
     { key: 'pid', label: 'PID', width: 50, cls: 'pid' },
-    { key: 'name', label: 'Name', width: NAME_MIN, cls: 'nm', fixed: true },
+    { key: 'name', label: '名稱', width: NAME_MIN, cls: 'nm', fixed: true },
     { key: 'cpu', label: 'CPU', long: '% CPU', width: 54, cls: 'n', show: function (p) { return F.cpu(p.cpu) } },
-    { key: 'mem', label: 'Mem', long: 'Memory', width: 58, cls: 'n mut', show: function (p) { return F.memSize(p.mem) } },
-    { key: 'time', label: 'CPU Time', width: 68, cls: 'n', show: function (p) { return F.duration(p.time) } },
-    { key: 'threads', label: 'Threads', width: 62, cls: 'n', show: function (p) { return F.count(p.threads) } },
-    { key: 'idlew', label: 'Wake Ups', long: 'Idle Wake Ups', width: 64, cls: 'n', show: function (p) { return F.count(p.idlew) } },
+    { key: 'mem', label: '記憶體', long: '記憶體', width: 58, cls: 'n mut', show: function (p) { return F.memSize(p.mem) } },
+    { key: 'time', label: 'CPU 時間', width: 68, cls: 'n', show: function (p) { return F.duration(p.time) } },
+    { key: 'threads', label: '執行緒', width: 62, cls: 'n', show: function (p) { return F.count(p.threads) } },
+    { key: 'idlew', label: '喚醒次數', long: '閒置喚醒次數', width: 64, cls: 'n', show: function (p) { return F.count(p.idlew) } },
     { key: 'gpu', label: 'GPU', long: '% GPU', width: 46, cls: 'n', show: function (p) { return F.fixed(p.gpu, 1) } },
-    { key: 'gpuTime', label: 'GPU Time', width: 68, cls: 'n', show: function (p) { return F.duration(p.gpuTime) } },
-    { key: 'ports', label: 'Ports', width: 54, cls: 'n', show: function (p) { return F.count(p.ports) } },
-    { key: 'power', label: 'Impact', long: 'Energy Impact', width: 54, cls: 'n', show: function (p) { return F.fixed(p.power, 1) } },
-    { key: 'sleep', label: 'Sleep', long: 'Preventing Sleep', width: 48, cls: 'n', show: function (p) { return p.sleep === undefined ? '–' : p.sleep ? 'Yes' : 'No' } },
-    { key: 'diskWrite', label: 'Written', long: 'Bytes Written', width: 64, cls: 'n', show: function (p) { return F.bytes(p.diskWrite) } },
-    { key: 'diskRead', label: 'Read', long: 'Bytes Read', width: 64, cls: 'n', show: function (p) { return F.bytes(p.diskRead) } },
-    { key: 'netOut', label: 'Sent', long: 'Sent Bytes', width: 62, cls: 'n', show: function (p) { return F.bytes(p.netOut) } },
-    { key: 'netIn', label: 'Rcvd', long: 'Rcvd Bytes', width: 62, cls: 'n', show: function (p) { return F.bytes(p.netIn) } },
-    { key: 'user', label: 'User', width: 84, cls: 'usr', show: function (p) { return p.user ? p.user : '–' } }
+    { key: 'gpuTime', label: 'GPU 時間', width: 68, cls: 'n', show: function (p) { return F.duration(p.gpuTime) } },
+    { key: 'ports', label: '連接埠', width: 54, cls: 'n', show: function (p) { return F.count(p.ports) } },
+    { key: 'power', label: '影響', long: '能源影響', width: 54, cls: 'n', show: function (p) { return F.fixed(p.power, 1) } },
+    { key: 'sleep', label: '睡眠', long: '阻止睡眠', width: 48, cls: 'n', show: function (p) { return p.sleep === undefined ? '–' : p.sleep ? '是' : '否' } },
+    { key: 'diskWrite', label: '寫入', long: '寫入位元組', width: 64, cls: 'n', show: function (p) { return F.bytes(p.diskWrite) } },
+    { key: 'diskRead', label: '讀取', long: '讀取位元組', width: 64, cls: 'n', show: function (p) { return F.bytes(p.diskRead) } },
+    { key: 'netOut', label: '傳送', long: '傳送位元組', width: 62, cls: 'n', show: function (p) { return F.bytes(p.netOut) } },
+    { key: 'netIn', label: '接收', long: '接收位元組', width: 62, cls: 'n', show: function (p) { return F.bytes(p.netIn) } },
+    { key: 'user', label: '使用者', width: 84, cls: 'usr', show: function (p) { return p.user ? p.user : '–' } }
   ]
   var BY = {}
   LIST.forEach(function (c) { BY[c.key] = c })

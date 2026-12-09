@@ -113,10 +113,10 @@
 
   function agoLabel(sec) {
     var s = Math.max(0, Math.round(sec))
-    if (s < 1) return 'now'
-    if (s < 60) return s + 's ago'
-    if (s < 3600) return Math.floor(s / 60) + 'm ' + (s % 60) + 's ago'
-    return Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm ago'
+    if (s < 1) return '現在'
+    if (s < 60) return s + ' 秒前'
+    if (s < 3600) return Math.floor(s / 60) + ' 分 ' + (s % 60) + ' 秒前'
+    return Math.floor(s / 3600) + ' 小時 ' + Math.floor((s % 3600) / 60) + ' 分前'
   }
 
   function clockLabel(sec, nowMs) {

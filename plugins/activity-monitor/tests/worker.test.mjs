@@ -105,7 +105,7 @@ test('cleanup.start falls back to a local workspace when the focused one is ambi
 test('cleanup.start refuses when Orca has no local workspace and launches nothing', async () => {
   fakeCli()
   const worker = await mountWorker(main, { host: cleanupHost({ 'workspace.readContext': null, 'workspace.list': { workspaces: [REMOTE], truncated: false } }) })
-  assert.deepEqual(await worker.request('cleanup.start'), { ok: false, reason: 'No Orca workspace on this computer' })
+  assert.deepEqual(await worker.request('cleanup.start'), { ok: false, reason: '這台電腦上沒有 Orca 工作區' })
   assert.equal(worker.host.callsOf('agent.launch').length, 0)
   await worker.deactivate()
 })
@@ -113,7 +113,7 @@ test('cleanup.start refuses when Orca has no local workspace and launches nothin
 test('cleanup.start asks for a project when Orca has no workspaces', async () => {
   fakeCli()
   const worker = await mountWorker(main, { host: cleanupHost({ 'workspace.readContext': null, 'workspace.list': { workspaces: [], truncated: false } }) })
-  assert.deepEqual(await worker.request('cleanup.start'), { ok: false, reason: 'Add a project to Orca first' })
+  assert.deepEqual(await worker.request('cleanup.start'), { ok: false, reason: '請先在 Orca 新增專案' })
   assert.equal(worker.host.callsOf('agent.launch').length, 0)
   await worker.deactivate()
 })
@@ -289,7 +289,7 @@ test('when no prompt send works the pill shows the idle agent, not Cleaning fore
   }
   const worker = await mountWorker(main, { host: cleanupHost({ 'terminal.sendText': { accepted: false } }) })
   const out = await started(worker)
-  assert.deepEqual(out, { ok: false, reason: 'Your agent did not take the cleanup prompt' })
+  assert.deepEqual(out, { ok: false, reason: '你的代理程式未接收清理提示' })
   assert.deepEqual(await worker.request('cleanup.state'), { state: { kind: 'review', n: 2 }, count: 1 })
   await worker.request('cleanup.start')
   assert.equal(worker.host.callsOf('agent.launch').length, 1)
@@ -301,7 +301,7 @@ test('an agent that never reports keeps its terminal as the session, so the next
   main.seams.startWaitMs = 20
   try {
     const worker = await mountWorker(main, { host: cleanupHost() })
-    assert.deepEqual(await worker.request('cleanup.start'), { ok: false, reason: 'Your agent did not start' })
+    assert.deepEqual(await worker.request('cleanup.start'), { ok: false, reason: '你的代理程式未能啟動' })
     assert.equal(worker.host.callsOf('terminal.sendText').length, 0)
     const again = await worker.request('cleanup.start')
     assert.equal(again.ok, true)

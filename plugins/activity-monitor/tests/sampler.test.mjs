@@ -35,7 +35,7 @@ function quitter(identity) {
   return { quits, sampler: createSampler({ provider }) }
 }
 
-const changed = { ok: false, reason: 'That process changed; try again' }
+const changed = { ok: false, reason: '該處理程序已變更，請再試一次' }
 
 test('quit refuses a request with no start time when the live process has one', async () => {
   const { quits, sampler } = quitter({ name: 'node', start: START })
@@ -71,10 +71,10 @@ test('quit proceeds when the start time matches, or when neither side has one', 
 
 test('quit keeps refusing Orca, its own pids, and protected names before identifying', async () => {
   const { quits, sampler } = quitter({ name: 'node', start: START })
-  assert.deepEqual(await sampler.quit(1, 'launchd', null), { ok: false, reason: 'Not allowed' })
-  assert.deepEqual(await sampler.quit(process.pid, 'node', START), { ok: false, reason: 'Not allowed' })
-  assert.deepEqual(await sampler.quit(999, 'Orca Helper', START), { ok: false, reason: 'Quit Orca from its own menu' })
-  assert.deepEqual(await sampler.quit(999, 'loginwindow', START, true), { ok: false, reason: 'Protected system process' })
+  assert.deepEqual(await sampler.quit(1, 'launchd', null), { ok: false, reason: '不允許' })
+  assert.deepEqual(await sampler.quit(process.pid, 'node', START), { ok: false, reason: '不允許' })
+  assert.deepEqual(await sampler.quit(999, 'Orca Helper', START), { ok: false, reason: '請從 Orca 自己的選單結束 Orca' })
+  assert.deepEqual(await sampler.quit(999, 'loginwindow', START, true), { ok: false, reason: '受保護的系統處理程序' })
   assert.deepEqual(quits, [])
 })
 
@@ -107,7 +107,7 @@ test('a slow process list at lock-up risk does not hold up reads, and the culpri
   await new Promise((resolve) => setTimeout(resolve, 20))
   assert.equal(sampler.health().culprit?.mem, 6 * GB)
   assert.ok(alerts.length > 0)
-  assert.match(alerts[0].body, /is using/)
+  assert.match(alerts[0].body, /使用了/)
 })
 
 function quiet() {

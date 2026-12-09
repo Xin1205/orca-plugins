@@ -14,14 +14,14 @@
   var COPIED_MS = 1200
   var TIP_MS = 1500
   var QUIT_GRACE = 8000
-  var NAMES = { all: 'All', cpu: 'CPU', mem: 'Memory', net: 'Network', disk: 'Disk', gpu: 'GPU', energy: 'Energy', procs: 'Processes' }
-  var SHORT = { all: 'All', cpu: 'CPU', mem: 'Mem', net: 'Net', disk: 'Disk', gpu: 'GPU', energy: 'Energy', procs: 'Procs' }
+  var NAMES = { all: '全部', cpu: 'CPU', mem: '記憶體', net: '網路', disk: '磁碟', gpu: 'GPU', energy: '能源', procs: '處理程序' }
+  var SHORT = { all: '全部', cpu: 'CPU', mem: '記憶體', net: '網路', disk: '磁碟', gpu: 'GPU', energy: '能源', procs: '程序' }
   var RATES = [1000, 2000, 5000, 10000, 500]
   var WATTS_POINTS = 60
   var ICONS = { all: 'grid', cpu: 'cpu', mem: 'mem', net: 'net', disk: 'disk', gpu: 'gpu', energy: 'bolt', procs: 'proc' }
   var FOCUS_KEYS = ['tile', 'tab', 'hero', 'hquit', 'loadmore', 'htoastx', 'sort', 'colmenu', 'togglecol', 'resetcols', 'quitsel', 'quit', 'force', 'copy', 'copyname', 'explain', 'no', 'gear', 'pause', 'rate', 'step', 'crit', 'cleanup', 'cutoastx', 'setgraph', 'setline', 'setcolor', 'setgrid', 'sethist', 'setclock', 'setrecord', 'setfocus', 'setagent', 'setstrip', 'setalert', 'setsort', 'setpulse', 'setopen', 'setrows', 'settext', 'resetprefs']
 
-  var DEFAULTS = { graph: 'smooth', line: 'fill', color: 'heat', grid: true, rate: 1000, hist: 60, clock: false, record: true, strip: true, alert: true, critAt: 95, sort: 'cpu', pulse: true, open: 'last', rows: 'default', text: 'default', focus: true, agent: 'claude' }
+  var DEFAULTS = { graph: 'smooth', line: 'fill', color: 'heat', grid: true, rate: 5000, hist: 60, clock: false, record: false, strip: true, alert: true, critAt: 95, sort: 'cpu', pulse: true, open: 'last', rows: 'default', text: 'default', focus: true, agent: 'claude' }
   var CRIT_MIN = 70
   var CRIT_MAX = 99
   var HISTS = [60, 300, 900, 3600, 21600, 86400]
@@ -191,7 +191,7 @@
         if (Date.now() - view.gone[pid] < QUIT_GRACE) return
         delete view.gone[pid]
         view.ask = Number(pid)
-        view.askMsg = alive[pid].name + ' is still running.'
+        view.askMsg = alive[pid].name + ' 仍在執行。'
         view.stuck = true
       })
     }
@@ -313,16 +313,16 @@
     var s = data.sample
     var split = s.split || {}
     var pc = function (v) { return v.toFixed(1) + '%' }
-    var html = head(Fmt.pct(s.total) + '<u> · ' + s.cores.length + ' cores</u>', [
-      chip('User', some(split.user, pc), 'usr'),
-      chip('System', some(split.system, pc), 'sys'),
-      chip('Idle', some(split.idle, pc))
+    var html = head(Fmt.pct(s.total) + '<u> · ' + s.cores.length + ' 核心</u>', [
+      chip('使用者', some(split.user, pc), 'usr'),
+      chip('系統', some(split.system, pc), 'sys'),
+      chip('閒置', some(split.idle, pc))
     ], [
-      chip('Threads', some(s.counts && s.counts.threads, Fmt.count)),
-      chip('Processes', some(s.counts && s.counts.procs, Fmt.count))
+      chip('執行緒', some(s.counts && s.counts.threads, Fmt.count)),
+      chip('處理程序', some(s.counts && s.counts.procs, Fmt.count))
     ]) + graph(layout, 'tot', 'cpu', 3, 1.2)
     var sec = windowSec()
-    html += '<div class="cnote">Cores · 0–100% · ' + spanLabel(sec) + '</div><div class="cspark' + (s.cores.length > 24 ? ' many' : '') + '">'
+    html += '<div class="cnote">核心 · 0–100% · ' + spanLabel(sec) + '</div><div class="cspark' + (s.cores.length > 24 ? ' many' : '') + '">'
     s.cores.forEach(function (core, i) {
       html += '<div class="cs"><span class="cl">' + esc(core.label) + '</span><div class="grow">' + plot('core' + i, 'cpu', false, span(), true) + '</div><span class="cp num">' + Fmt.pct(s.loads[i]) + '</span></div>'
     })
@@ -334,7 +334,7 @@
     var f = m.total ? m.used / m.total : 0
     var color = tone('mem', f)
     var detailed = m.wired + m.compressed > 0
-    var parts = [[detailed ? 'App' : 'Used', m.app, 1], ['Wired', m.wired, 0.65], ['Compressed', m.compressed, 0.4], ['Cached', m.cached, 0.18]]
+    var parts = [[detailed ? '應用程式' : '已用', m.app, 1], ['固定', m.wired, 0.65], ['壓縮', m.compressed, 0.4], ['快取', m.cached, 0.18]]
       .filter(function (s) { return s[1] > 0 })
     var bar = prefs.graph === 'braille' ? pmeter(parts.map(function (s) { return [m.total ? (s[1] / m.total) * 100 : 0, color, s[2]] })) : '<div class="meter" style="height:8px;flex:none">' + parts.map(function (s) {
       var w = m.total ? ((s[1] / m.total) * 100).toFixed(1) : 0
@@ -343,12 +343,12 @@
     var html = head(Fmt.gib(m.used) + '<u> / ' + Math.round(m.total / 1073741824) + ' GB</u>', parts.map(function (s) {
       return chip(s[0], Fmt.memSize(s[1]), '', 'background:' + color + ';opacity:' + s[2])
     }), [
-      chip('Swap', some(data.sample.swap, Fmt.gb)),
-      chip('Pressure', data.sample.pressure ? esc(data.sample.pressure) : null)
+      chip('交換空間', some(data.sample.swap, Fmt.gb)),
+      chip('壓力', data.sample.pressure ? esc(data.sample.pressure) : null)
     ]) + bar + graph(layout, 'mem', 'mem', 2)
     if (data.procs) {
       var top = Fmt.visibleProcs(data.procs, '', 'mem', view.gone, 6).rows
-      html += '<table class="ptab"><tr><th>Top by memory</th><th class="n">Mem</th></tr>' + top.map(function (p) {
+      html += '<table class="ptab"><tr><th>記憶體用量排行</th><th class="n">記憶體</th></tr>' + top.map(function (p) {
         return '<tr><td>' + esc(p.name) + '</td><td class="n">' + Fmt.memSize(p.mem) + '</td></tr>'
       }).join('') + '</table>'
     }
@@ -357,16 +357,16 @@
 
   function netBody(layout) {
     var n = data.sample.net
-    var where = n.iface ? esc(n.iface) + (n.name && n.name !== n.iface ? ' · ' + esc(n.name) : '') : 'All interfaces'
+    var where = n.iface ? esc(n.iface) + (n.name && n.name !== n.iface ? ' · ' + esc(n.name) : '') : '所有介面'
     return head('↓ ' + Fmt.rate(n.down) + '<u>  </u>↑ ' + Fmt.rate(n.up), [
       '<span>' + where + '</span>',
-      chip('In', perSec(n.packetsInRate), 'usr'),
-      chip('Out', perSec(n.packetsOutRate), 'sys')
+      chip('收', perSec(n.packetsInRate), 'usr'),
+      chip('送', perSec(n.packetsOutRate), 'sys')
     ], [
-      chip('Received', Fmt.bytes(n.rx)),
-      chip('Sent', Fmt.bytes(n.tx)),
-      chip('Packets', n.packetsIn === null ? null : Fmt.count(n.packetsIn) + ' / ' + Fmt.count(n.packetsOut))
-    ]) + cap('↓ Download', Fmt.rate(n.down), 'down') + graph(layout, 'down', 'down', 2, null, true) + cap('↑ Upload', Fmt.rate(n.up), 'up') + graph(layout, 'up', 'up', 2)
+      chip('已接收', Fmt.bytes(n.rx)),
+      chip('已傳送', Fmt.bytes(n.tx)),
+      chip('封包', n.packetsIn === null ? null : Fmt.count(n.packetsIn) + ' / ' + Fmt.count(n.packetsOut))
+    ]) + cap('↓ 下載', Fmt.rate(n.down), 'down') + graph(layout, 'down', 'down', 2, null, true) + cap('↑ 上傳', Fmt.rate(n.up), 'up') + graph(layout, 'up', 'up', 2)
   }
 
   function diskBody(layout) {
@@ -374,15 +374,15 @@
     var io = d.read !== null || d.write !== null || data.dr.some(function (v) { return v > 0 })
     var f = d.total ? d.used / d.total : 0
     var html = head(io ? 'R ' + Fmt.rate(d.read) + '<u>  </u>W ' + Fmt.rate(d.write) : Fmt.diskSize(d.used) + '<u> / ' + Fmt.diskSize(d.total) + '</u>', [
-      '<span>' + esc(d.name) + ' <b class="num">' + Fmt.diskSize(d.free) + ' free</b></span>',
-      chip('Reads', perSec(d.readOpsRate), 'usr'),
-      chip('Writes', perSec(d.writeOpsRate), 'sys')
+      '<span>' + esc(d.name) + ' <b class="num">' + Fmt.diskSize(d.free) + ' 可用</b></span>',
+      chip('讀取', perSec(d.readOpsRate), 'usr'),
+      chip('寫入', perSec(d.writeOpsRate), 'sys')
     ], [
-      chip('Read', some(d.readBytes, Fmt.bytes)),
-      chip('Written', some(d.writeBytes, Fmt.bytes)),
-      chip('Ops', d.readOps === null ? null : Fmt.count(d.readOps) + ' / ' + Fmt.count(d.writeOps))
+      chip('已讀取', some(d.readBytes, Fmt.bytes)),
+      chip('已寫入', some(d.writeBytes, Fmt.bytes)),
+      chip('操作數', d.readOps === null ? null : Fmt.count(d.readOps) + ' / ' + Fmt.count(d.writeOps))
     ]) + meter(f * 100, tone('disk', f))
-    if (io) html += cap('Read', Fmt.rate(d.read), 'dr') + graph(layout, 'dr', 'disk', 2, null, true) + cap('Write', Fmt.rate(d.write), 'dw') + graph(layout, 'dw', 'dw', 2)
+    if (io) html += cap('讀取', Fmt.rate(d.read), 'dr') + graph(layout, 'dr', 'disk', 2, null, true) + cap('寫入', Fmt.rate(d.write), 'dw') + graph(layout, 'dw', 'dw', 2)
     return html
   }
 
@@ -390,11 +390,11 @@
     var state = String(b.state || '').toLowerCase()
     var time = b.remaining && b.remaining !== '0:00' ? b.remaining : null
     var ac = /ac/i.test(b.source || '')
-    if (state === 'charged' || state === 'full') return 'Charged'
-    if (state === 'finishing charge') return 'Finishing charge'
-    if (state.indexOf('charging') === 0) return 'Charging' + (time ? ' · ' + time + ' to full' : '')
-    if (state === 'discharging' || !ac) return time ? time + ' left' : 'On battery'
-    return ac ? 'On AC, not charging' : b.state
+    if (state === 'charged' || state === 'full') return '已充飽'
+    if (state === 'finishing charge') return '即將充飽'
+    if (state.indexOf('charging') === 0) return '充電中' + (time ? ' · ' + time + ' 後充飽' : '')
+    if (state === 'discharging' || !ac) return time ? '剩餘 ' + time : '使用電池'
+    return ac ? '使用電源，未充電' : b.state
   }
 
   function energyBody(layout) {
@@ -402,37 +402,37 @@
     var w = data.sample.power
     var html
     if (w) {
-      html = head(Fmt.watts(w.watts) + ' W<u> from ' + w.source + '</u>', [
+      html = head(Fmt.watts(w.watts) + ' W<u> 來源：' + w.source + '</u>', [
         b ? '<span><b class="num">' + b.percent + '%</b></span>' : '',
         b ? '<span>' + esc(batteryStatus(b)) + '</span>' : '',
-        chip('Adapter', w.adapter ? w.adapter + ' W' : null)
-      ]) + (b ? meter(b.percent, batColor(b.percent)) : '') + cap('Power draw', 'last 30 min') + graph(layout, 'watts', 'watts', 2, 1, true)
+        chip('電源供應器', w.adapter ? w.adapter + ' W' : null)
+      ]) + (b ? meter(b.percent, batColor(b.percent)) : '') + cap('耗電量', '最近 30 分鐘') + graph(layout, 'watts', 'watts', 2, 1, true)
     } else {
       html = b ? head(b.percent + '%', [
         '<span>' + esc(batteryStatus(b)) + '</span>',
-        chip('Power', b.source ? esc(b.source.replace(/ Power$/, '')) : null)
-      ]) + meter(b.percent, batColor(b.percent)) : head('–', ['<span>No battery</span>'])
+        chip('電源', b.source ? esc(b.source.replace(/ Power$/, '')) : null)
+      ]) + meter(b.percent, batColor(b.percent)) : head('–', ['<span>無電池</span>'])
     }
-    if (!data.procs) return html + '<div class="note">Reading processes…</div>'
+    if (!data.procs) return html + '<div class="note">正在讀取處理程序…</div>'
     var top = Fmt.visibleProcs(data.procs, '', 'power', view.gone, 80).rows
     var known = top.some(function (p) { return typeof p.power === 'number' })
-    return html + '<div class="pscroll"' + (w ? ' style="flex:2"' : '') + '><table class="ptab"><tr><th>Top by energy impact</th><th class="n">Impact</th><th class="n">Sleep</th></tr>' + top.map(function (p) {
-      return '<tr><td>' + esc(p.name) + '</td><td class="n">' + Fmt.fixed(p.power, 1) + '</td><td class="n mut">' + (p.sleep ? 'Yes' : 'No') + '</td></tr>'
-    }).join('') + '</table>' + (known ? '' : '<div class="more">Energy impact appears after a few seconds</div>') + '</div>'
+    return html + '<div class="pscroll"' + (w ? ' style="flex:2"' : '') + '><table class="ptab"><tr><th>能源影響排行</th><th class="n">影響</th><th class="n">睡眠</th></tr>' + top.map(function (p) {
+      return '<tr><td>' + esc(p.name) + '</td><td class="n">' + Fmt.fixed(p.power, 1) + '</td><td class="n mut">' + (p.sleep ? '是' : '否') + '</td></tr>'
+    }).join('') + '</table>' + (known ? '' : '<div class="more">數秒後會顯示能源影響</div>') + '</div>'
   }
 
   function gpuBody(layout) {
     var g = data.sample.gpu
-    return head(Fmt.pct(g.utilization) + '<u> busy</u>', ['<span>' + esc(g.model || 'GPU') + '</span>']) + graph(layout, 'gpu', 'gpu', 2)
+    return head(Fmt.pct(g.utilization) + '<u> 使用中</u>', ['<span>' + esc(g.model || 'GPU') + '</span>']) + graph(layout, 'gpu', 'gpu', 2)
   }
 
   function holdButton(pid, cls) {
-    return '<a class="hb' + (cls ? ' ' + cls : '') + '" data-force="' + pid + '" tabindex="0" title="Kills it without saving">' + '<i></i><span>Hold to force quit</span></a>'
+    return '<a class="hb' + (cls ? ' ' + cls : '') + '" data-force="' + pid + '" tabindex="0" title="直接結束，不會先儲存">' + '<i></i><span>按住以強制結束</span></a>'
   }
 
   function askRow(p, span) {
-    if (view.stuck) return '<tr class="ask" data-pid="' + p.pid + '"><td colspan="' + span + '">' + esc(view.askMsg) + holdButton(p.pid) + '<a class="btn" data-no tabindex="0">Leave it</a></td></tr>'
-    return '<tr class="ask" data-pid="' + p.pid + '"><td colspan="' + span + '">' + esc(view.askMsg) + '<a class="btn" data-no tabindex="0">OK</a></td></tr>'
+    if (view.stuck) return '<tr class="ask" data-pid="' + p.pid + '"><td colspan="' + span + '">' + esc(view.askMsg) + holdButton(p.pid) + '<a class="btn" data-no tabindex="0">先不要</a></td></tr>'
+    return '<tr class="ask" data-pid="' + p.pid + '"><td colspan="' + span + '">' + esc(view.askMsg) + '<a class="btn" data-no tabindex="0">確定</a></td></tr>'
   }
 
   function expandRow(p, span) {
@@ -451,8 +451,8 @@
       Cols.LIST.filter(function (c) { return !c.fixed }).map(function (c) {
         var hidden = on[c.key] && !shown[c.key]
         return '<a data-togglecol="' + c.key + '" role="menuitemcheckbox" aria-checked="' + !!on[c.key] + '" tabindex="0"><i class="ck">' + (on[c.key] ? '✓' : '') + '</i>' + (c.long || c.label) +
-          (hidden ? '<kbd>needs room</kbd>' : '') + '</a>'
-      }).join('') + '<hr><a data-resetcols tabindex="0"><i class="ck"></i>Reset columns</a></div>'
+          (hidden ? '<kbd>空間不足</kbd>' : '') + '</a>'
+      }).join('') + '<hr><a data-resetcols tabindex="0"><i class="ck"></i>重設欄位</a></div>'
   }
 
   function copiedFor(pid) {
@@ -469,26 +469,26 @@
 
   function pidCell(p) {
     var c = copiedFor(p.pid)
-    var label = c ? (c.ok ? 'Copied' : 'Failed') : p.pid
-    return '<td class="pid"><a data-copy="' + p.pid + '" class="' + (c ? (c.ok ? 'ok' : 'bad') : '') + '" aria-label="Copy PID ' + p.pid + '" tabindex="0">' + label + '</a></td>'
+    var label = c ? (c.ok ? '已複製' : '失敗') : p.pid
+    return '<td class="pid"><a data-copy="' + p.pid + '" class="' + (c ? (c.ok ? 'ok' : 'bad') : '') + '" aria-label="複製 PID ' + p.pid + '" tabindex="0">' + label + '</a></td>'
   }
 
   function menuView() {
     var p = view.menu && (data.procs || []).filter(function (x) { return x.pid === view.menu.pid })[0]
     if (!p) { view.menu = null; return '' }
     return '<div class="menu" role="menu" style="left:' + view.menu.x + 'px;top:' + view.menu.y + 'px">' +
-      '<a class="d" data-quit="' + p.pid + '" role="menuitem" tabindex="0">Quit ' + esc(p.name) + '</a>' +
+      '<a class="d" data-quit="' + p.pid + '" role="menuitem" tabindex="0">結束 ' + esc(p.name) + '</a>' +
       holdButton(p.pid, 'mi') + '<hr>' +
-      '<a data-explain="' + p.pid + '" role="menuitem" tabindex="0">What is this?</a>' +
-      '<a data-copy="' + p.pid + '" role="menuitem" tabindex="0">Copy PID<kbd>' + p.pid + '</kbd></a>' +
-      '<a data-copyname="' + p.pid + '" role="menuitem" tabindex="0">Copy name</a></div>'
+      '<a data-explain="' + p.pid + '" role="menuitem" tabindex="0">這是什麼？</a>' +
+      '<a data-copy="' + p.pid + '" role="menuitem" tabindex="0">複製 PID<kbd>' + p.pid + '</kbd></a>' +
+      '<a data-copyname="' + p.pid + '" role="menuitem" tabindex="0">複製名稱</a></div>'
   }
 
   var PAGE_ROWS = 150
   var LOAD_AHEAD_PX = 400
 
   function procBody(layout) {
-    if (!data.procs) return '<div class="note">Reading processes…</div>'
+    if (!data.procs) return '<div class="note">正在讀取處理程序…</div>'
     var freeze = view.hoverList || view.sel !== null
     var res = Fmt.visibleProcs(data.procs, view.query, view.sort, view.gone, view.rows, freeze ? view.order : null)
     if (!freeze || !view.order) view.order = res.rows.map(function (p) { return p.pid })
@@ -497,9 +497,9 @@
       return '<th class="' + (cls || '') + (on ? ' on' : '') + '"><a data-sort="' + key + '" tabindex="0">' + label + (on ? ' ▾' : '') + '</a></th>'
     }
     var sel = view.sel !== null && !view.gone[view.sel] ? data.procs.filter(function (p) { return p.pid === view.sel })[0] : null
-    var html = '<div class="ptools"><label class="search">' + icon('search') + '<input class="filter" data-q placeholder="Search ' + Fmt.count(data.procs.length) + ' processes" value="' + esc(view.query) + '"></label>' +
-      '<a class="tool" data-colmenu tabindex="0" aria-label="Add or remove columns" data-name="Add or remove columns">' + icon('plus') + '</a>' +
-      '<a class="tool' + (sel ? '' : ' off') + '" data-quitsel tabindex="0" aria-disabled="' + !sel + '" data-name="' + (sel ? 'Quit ' + esc(sel.name) : 'Select a process to quit it') + '">' + icon('xcircle') + '</a></div>'
+    var html = '<div class="ptools"><label class="search">' + icon('search') + '<input class="filter" data-q placeholder="搜尋 ' + Fmt.count(data.procs.length) + ' 個處理程序" value="' + esc(view.query) + '"></label>' +
+      '<a class="tool" data-colmenu tabindex="0" aria-label="新增或移除欄位" data-name="新增或移除欄位">' + icon('plus') + '</a>' +
+      '<a class="tool' + (sel ? '' : ' off') + '" data-quitsel tabindex="0" aria-disabled="' + !sel + '" data-name="' + (sel ? '結束 ' + esc(sel.name) : '選取處理程序以結束它') + '">' + icon('xcircle') + '</a></div>'
     var width = Math.max(160, root.clientWidth - 28)
     var keys = Cols.fit(prefs.cols, width / ts())
     view.fitted = keys
@@ -507,7 +507,7 @@
     html += (layout.page ? '<div class="pscroll">' : '') + '<table class="ptab cols"><thead><tr>' + keys.map(function (k) {
       var c = Cols.BY[k]
       var on = view.sort === k
-      return '<th class="' + c.cls + (on ? ' on' : '') + '" data-col="' + k + '"' + (k === 'name' ? '' : ' style="width:' + Math.round(c.width * ts()) + 'px"') + '><a data-sort="' + k + '" tabindex="0" title="' + esc(c.long || c.label) + ' · drag to move">' + c.label + (on ? ' ▾' : '') + '</a></th>'
+      return '<th class="' + c.cls + (on ? ' on' : '') + '" data-col="' + k + '"' + (k === 'name' ? '' : ' style="width:' + Math.round(c.width * ts()) + 'px"') + '><a data-sort="' + k + '" tabindex="0" title="' + esc(c.long || c.label) + ' · 拖曳可移動">' + c.label + (on ? ' ▾' : '') + '</a></th>'
     }).join('') + '</tr></thead>'
     res.rows.forEach(function (p) {
       if (view.ask === p.pid) { html += askRow(p, span); return }
@@ -521,17 +521,17 @@
       if (view.sel === p.pid && view.open === p.pid) html += expandRow(p, span)
     })
     html += '</table>'
-    if (res.more) html += '<a class="more loadmore" data-loadmore tabindex="0">Showing ' + Fmt.count(res.rows.length) + ' of ' + Fmt.count(res.matched) + ' · scroll or click for more</a>'
-    if (!res.matched) html += '<div class="more">No process matches</div>'
+    if (res.more) html += '<a class="more loadmore" data-loadmore tabindex="0">顯示 ' + Fmt.count(res.matched) + ' 個中的 ' + Fmt.count(res.rows.length) + ' 個 · 捲動或點擊以顯示更多</a>'
+    if (!res.matched) html += '<div class="more">沒有符合的處理程序</div>'
     return html + (layout.page ? '</div>' : '')
   }
 
-  function missing() { return '<div class="note">Not available right now</div>' }
+  function missing() { return '<div class="note">目前無法使用</div>' }
 
   function sections(layout) {
     var s = data.sample
     var list = [
-      ['cpu', Fmt.pct(s.total) + ' · ' + s.cores.length + ' cores', function () { return cpuBody(layout) }],
+      ['cpu', Fmt.pct(s.total) + ' · ' + s.cores.length + ' 核心', function () { return cpuBody(layout) }],
       ['mem', Fmt.gib(s.memory.used) + ' / ' + Math.round(s.memory.total / 1073741824) + ' GB', function () { return memBody(layout) }]
     ]
     if (s.net) list.push(['net', '↓ ' + Fmt.rate(s.net.down) + '  ↑ ' + Fmt.rate(s.net.up), function () { return netBody(layout) }])
@@ -542,7 +542,7 @@
     else if (view.seen.gpu) list.push(['gpu', '–', missing])
     var b = s.battery
     list.push(['energy', b ? b.percent + '% · ' + esc(batteryStatus(b)) : '', function () { return energyBody(layout) }])
-    list.push(['procs', data.procs ? data.procs.length + ' running' : '', function () { return procBody(layout) }])
+    list.push(['procs', data.procs ? data.procs.length + ' 個執行中' : '', function () { return procBody(layout) }])
     return list
   }
 
@@ -566,7 +566,7 @@
     if (key === 'energy') {
       var b = s.battery
       if (s.power) return n > 50 ? one('watts', 'watts') : '<div class="box wbox">' + plot('watts', 'watts', false, n, true) + '</div>'
-      return b ? meter(b.percent, batColor(b.percent)) : '<div class="tnote mut">No battery</div>'
+      return b ? meter(b.percent, batColor(b.percent)) : '<div class="tnote mut">無電池</div>'
     }
     return ''
   }
@@ -585,7 +585,7 @@
     var key = s[0]
     var x = data.sample
     if (s[1] === '–') return ['–', '']
-    if (key === 'cpu') return [Fmt.pct(x.total), ' · ' + x.cores.length + ' cores']
+    if (key === 'cpu') return [Fmt.pct(x.total), ' · ' + x.cores.length + ' 核心']
     if (key === 'mem') return [Fmt.gib(x.memory.used), ' / ' + Math.round(x.memory.total / 1073741824) + ' GB']
     if (key === 'net' && x.net) return ['↓' + short(x.net.down), ' ↑' + short(x.net.up)]
     if (key === 'disk' && x.disk) {
@@ -595,7 +595,7 @@
     if (key === 'gpu' && x.gpu) return [Fmt.pct(x.gpu.utilization), '']
     if (key === 'energy') {
       var b = x.battery
-      if (x.power) return [Fmt.watts(x.power.watts) + ' W', b ? ' · ' + b.percent + '%' : ' from ' + x.power.source]
+      if (x.power) return [Fmt.watts(x.power.watts) + ' W', b ? ' · ' + b.percent + '%' : ' 來源：' + x.power.source]
       return b ? [b.percent + '%', ' · ' + esc(batteryStatus(b))] : ['–', '']
     }
     return [s[1], '']
@@ -603,7 +603,7 @@
 
   function tile(s, cls, missing) {
     var key = s[0]
-    var body = missing ? '<div class="grow tnote mut">Not available right now</div>' : tileChart(key, cls === 'big' ? 90 : 50)
+    var body = missing ? '<div class="grow tnote mut">目前無法使用</div>' : tileChart(key, cls === 'big' ? 90 : 50)
     var v = headline(s)
     if (key === 'energy' && cls === 'big' && !missing && data.sample.battery && !data.sample.power) body += '<div class="grow">' + plot('bat', 'bat', true, 90) + '</div>'
     return '<a class="tile ' + cls + '" data-tab="' + key + '" data-tile="' + key + '" tabindex="0" aria-label="' + NAMES[key] + '">' +
@@ -625,8 +625,8 @@
   function heroMenuView() {
     var k = view.heroMenu.key
     return '<div class="menu" role="menu" style="left:' + view.heroMenu.x + 'px;top:' + view.heroMenu.y + 'px">' +
-      (k === prefs.hero ? '' : '<a data-hero="' + k + '" role="menuitem" tabindex="0">Make hero</a>') +
-      '<a data-tab="' + k + '" role="menuitem" tabindex="0">Open ' + NAMES[k] + '</a></div>'
+      (k === prefs.hero ? '' : '<a data-hero="' + k + '" role="menuitem" tabindex="0">設為主要項目</a>') +
+      '<a data-tab="' + k + '" role="menuitem" tabindex="0">開啟' + NAMES[k] + '</a></div>'
   }
 
   function section(s) {
@@ -654,35 +654,35 @@
     function grp(title, rows) { return '<div class="sg"><div class="sgh">' + title + '</div><div class="srows">' + rows.join('') + '</div></div>' }
     function toggle(attr, on, label) { return '<a class="tg' + (on ? ' on' : '') + '" data-' + attr + '="t" role="switch" aria-checked="' + on + '" aria-label="' + label + '" tabindex="0"></a>' }
     return '<div class="setv">' +
-      grp('Graphs', [
-        row('Graph style', choice('setgraph', prefs.graph, [['smooth', 'Smooth', smooth], ['braille', 'Pixel', pixel]])),
-        row('Line style', choice('setline', prefs.line, [['fill', '', LINE_ICONS.fill, 'Line + fill'], ['line', '', LINE_ICONS.line, 'Line'], ['bars', '', LINE_ICONS.bars, 'Bars']]), 'Smooth graphs only'),
-        row('Color', choice('setcolor', prefs.color, [['heat', 'Heat'], ['theme', 'Theme']])),
-        row('Gridlines', toggle('setgrid', prefs.grid, 'Gridlines')),
-        row('History', choice('sethist', prefs.hist, [[60, '1m'], [300, '5m'], [900, '15m'], [3600, '1h'], [21600, '6h'], [86400, '24h']])),
-        row('Time labels', choice('setclock', prefs.clock ? 'clock' : 'relative', [['relative', 'Relative'], ['clock', 'Clock']])),
-        row('Record in background', toggle('setrecord', prefs.record, 'Record in background'), 'Keeps long history full while the panel is closed'),
-        row('Refresh', stepper())
+      grp('圖表', [
+        row('圖表樣式', choice('setgraph', prefs.graph, [['smooth', '平滑', smooth], ['braille', '像素', pixel]])),
+        row('線條樣式', choice('setline', prefs.line, [['fill', '', LINE_ICONS.fill, '線條加填色'], ['line', '', LINE_ICONS.line, '線條'], ['bars', '', LINE_ICONS.bars, '長條']]), '僅適用於平滑圖表'),
+        row('顏色', choice('setcolor', prefs.color, [['heat', '熱度'], ['theme', '主題']])),
+        row('格線', toggle('setgrid', prefs.grid, '格線')),
+        row('歷史紀錄', choice('sethist', prefs.hist, [[60, '1分'], [300, '5分'], [900, '15分'], [3600, '1小時'], [21600, '6小時'], [86400, '24小時']])),
+        row('時間標籤', choice('setclock', prefs.clock ? 'clock' : 'relative', [['relative', '相對時間'], ['clock', '時鐘']])),
+        row('在背景記錄', toggle('setrecord', prefs.record, '在背景記錄'), '面板關閉時仍持續累積長時間歷史紀錄'),
+        row('重新整理', stepper())
       ]) +
-      grp('Cleanup', [
-        row('Open cleanup terminal', toggle('setfocus', prefs.focus, 'Open cleanup terminal'), 'Switch to the agent when cleanup starts'),
-        row('Cleanup agent', choice('setagent', prefs.agent, [['claude', 'Claude'], ['codex', 'Codex'], ['grok', 'Grok']]))
+      grp('清理', [
+        row('開啟清理終端機', toggle('setfocus', prefs.focus, '開啟清理終端機'), '開始清理時切換到代理程式'),
+        row('清理代理程式', choice('setagent', prefs.agent, [['claude', 'Claude'], ['codex', 'Codex'], ['grok', 'Grok']]))
       ]) +
-      grp('Health', [
-        row('Health strip', toggle('setstrip', prefs.strip, 'Health strip'), 'Shows anyway when Strained or Critical'),
-        row('Memory alert', toggle('setalert', prefs.alert, 'Memory alert'), 'Pop-up when memory is nearly full'),
-        row('Critical at', critStepper(), 'Footer warning when memory use reaches this')
+      grp('健康狀態', [
+        row('健康狀態列', toggle('setstrip', prefs.strip, '健康狀態列'), '吃緊或危急時一律顯示'),
+        row('記憶體警示', toggle('setalert', prefs.alert, '記憶體警示'), '記憶體快滿時跳出提示'),
+        row('危急門檻', critStepper(), '記憶體使用率達到此值時在底部顯示警告')
       ]) +
-      grp('Processes', [
-        row('Default sort', choice('setsort', prefs.sort, [['cpu', 'CPU'], ['mem', 'Memory'], ['name', 'Name']])),
-        row('Pulse on change', toggle('setpulse', prefs.pulse, 'Pulse on change'), 'Flash numbers that jump')
+      grp('處理程序', [
+        row('預設排序', choice('setsort', prefs.sort, [['cpu', 'CPU'], ['mem', '記憶體'], ['name', '名稱']])),
+        row('變動時閃爍', toggle('setpulse', prefs.pulse, '變動時閃爍'), '數字大幅跳動時閃一下')
       ]) +
-      grp('General', [
-        row('Open on', choice('setopen', prefs.open, [['last', 'Last'], ['all', 'All'], ['procs', 'Processes']])),
-        row('Text size', choice('settext', prefs.text, [['small', 'Small'], ['default', 'Default'], ['large', 'Large']])),
-        row('Table rows', choice('setrows', prefs.rows, [['compact', 'Compact'], ['default', 'Default'], ['comfortable', 'Comfortable']]), 'Process list and Settings')
+      grp('一般', [
+        row('開啟時顯示', choice('setopen', prefs.open, [['last', '上次'], ['all', '全部'], ['procs', '處理程序']])),
+        row('文字大小', choice('settext', prefs.text, [['small', '小'], ['default', '預設'], ['large', '大']])),
+        row('表格列高', choice('setrows', prefs.rows, [['compact', '緊湊'], ['default', '預設'], ['comfortable', '寬鬆']]), '處理程序清單與設定')
       ]) +
-      '<a class="sreset" data-resetprefs tabindex="0">Reset to defaults</a>' +
+      '<a class="sreset" data-resetprefs tabindex="0">還原預設值</a>' +
       '</div>'
   }
 
@@ -704,11 +704,11 @@
     pips += '</span>'
     var q = ''
     if (step === 4 && h.culprit && h.culprit.quittable) {
-      q = '<a class="hq" data-hquit tabindex="0" title="Quit ' + esc(h.culprit.app) + '">Quit<span class="n"> ' + esc(h.culprit.app) + '</span></a>'
+      q = '<a class="hq" data-hquit tabindex="0" title="結束 ' + esc(h.culprit.app) + '">結束<span class="n"> ' + esc(h.culprit.app) + '</span></a>'
     }
     var tipText = h.cause + (h.culprit && step === 4 ? ' · ' + h.culprit.app + ' ' + Fmt.memSize(h.culprit.mem) : '')
     var open = !!pop.el
-    return '<div class="hs' + (open ? ' open' : '') + '" style="--c:' + c + '" data-cause="' + esc(tipText) + '" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="' + open + '" aria-label="' + esc(h.word + ': ' + tipText + '. Show likely culprits') + '"><b class="hword">' + esc(h.word) + '</b><span class="hchev">' + icon('chev') + '</span>' + pips + q + '</div>'
+    return '<div class="hs' + (open ? ' open' : '') + '" style="--c:' + c + '" data-cause="' + esc(tipText) + '" tabindex="0" role="button" aria-haspopup="dialog" aria-expanded="' + open + '" aria-label="' + esc(h.word + ': ' + tipText + '。顯示可能的元凶') + '"><b class="hword">' + esc(h.word) + '</b><span class="hchev">' + icon('chev') + '</span>' + pips + q + '</div>'
   }
 
   var POP_REFRESH_MS = 2000
@@ -728,11 +728,11 @@
     var name = esc(it.app) + (it.count > 1 ? ' <em class="mut">×' + it.count + '</em>' : '')
     var act
     if (pop.errors[it.pid]) act = '<span class="pq-msg mut" title="' + esc(pop.errors[it.pid]) + '">' + esc(pop.errors[it.pid]) + '</span>'
-    else if (!it.quittable) act = '<span class="pq-no mut" title="' + (/^orca/i.test(it.app) ? 'Orca is never quit from here' : 'Protected or shared process') + '">–</span>'
-    else if (q && !q.force && Date.now() - q.at > FORCE_AFTER_MS) act = '<a class="pq force" data-pq="' + it.pid + '" data-force="1" tabindex="0">Force quit</a>'
-    else if (q) act = '<span class="pq-msg mut">Quitting…</span>'
-    else act = '<a class="pq" data-pq="' + it.pid + '" tabindex="0">Quit</a>'
-    return '<div class="pop-r"><span class="pop-n" title="' + esc(it.name + ' · pid ' + it.pid) + '">' + name + '</span><span class="pop-v num">' + value + '</span>' + act + '</div>'
+    else if (!it.quittable) act = '<span class="pq-no mut" title="' + (/^orca/i.test(it.app) ? '不會從這裡結束 Orca' : '受保護或共用的處理程序') + '">–</span>'
+    else if (q && !q.force && Date.now() - q.at > FORCE_AFTER_MS) act = '<a class="pq force" data-pq="' + it.pid + '" data-force="1" tabindex="0">強制結束</a>'
+    else if (q) act = '<span class="pq-msg mut">結束中…</span>'
+    else act = '<a class="pq" data-pq="' + it.pid + '" tabindex="0">結束</a>'
+    return '<div class="pop-r"><span class="pop-n" title="' + esc(it.name + ' · PID ' + it.pid) + '">' + name + '</span><span class="pop-v num">' + value + '</span>' + act + '</div>'
   }
 
   function popFade(list) {
@@ -743,13 +743,13 @@
     if (!pop.el) return
     var d = pop.data
     var body
-    if (!d) body = '<div class="pop-e mut">Looking…</div>'
-    else if (!d.items.length) body = '<div class="pop-e mut">No processes to show</div>'
+    if (!d) body = '<div class="pop-e mut">搜尋中…</div>'
+    else if (!d.items.length) body = '<div class="pop-e mut">沒有可顯示的處理程序</div>'
     else body = '<div class="pop-list">' + d.items.map(function (it) { return popRow(it, d.by) }).join('') + '</div>'
     var oldList = pop.el.querySelector('.pop-list')
     var listTop = oldList ? oldList.scrollTop : 0
     var focusPid = document.activeElement && pop.el.contains(document.activeElement) ? document.activeElement.dataset.pq : null
-    pop.el.innerHTML = popHeader() + '<div class="pop-s mut">Likely culprits · by ' + (d && d.by === 'cpu' ? 'CPU' : 'memory') + '</div>' + body
+    pop.el.innerHTML = popHeader() + '<div class="pop-s mut">可能的元凶 · 依' + (d && d.by === 'cpu' ? ' CPU' : '記憶體') + '排序</div>' + body
     var newList = pop.el.querySelector('.pop-list')
     if (newList) { newList.scrollTop = listTop; popFade(newList) }
     if (focusPid) { var f = pop.el.querySelector('[data-pq="' + focusPid + '"]'); if (f) f.focus({ preventScroll: true }) }
@@ -787,7 +787,7 @@
     pop.el = document.createElement('div')
     pop.el.className = 'pop'
     pop.el.setAttribute('role', 'dialog')
-    pop.el.setAttribute('aria-label', 'Likely culprits')
+    pop.el.setAttribute('aria-label', '可能的元凶')
     pop.el.addEventListener('click', popClick)
     pop.el.addEventListener('scroll', function (ev) { if (ev.target.classList && ev.target.classList.contains('pop-list')) popFade(ev.target) }, true)
     pop.el.addEventListener('keydown', function (ev) {
@@ -835,13 +835,13 @@
     delete pop.errors[pid]
     popPaint()
     api.plugin.request('process.quit', { pid: it.pid, name: it.name, start: it.start, force: force }, { timeoutMs: 15000 }).then(function (r) {
-      if (!r || !r.ok) { delete pop.quitting[pid]; pop.errors[pid] = (r && r.reason) || 'Could not quit it' }
+      if (!r || !r.ok) { delete pop.quitting[pid]; pop.errors[pid] = (r && r.reason) || '無法結束' }
       popPaint()
       setTimeout(popFetch, 600)
       setTimeout(popPaint, FORCE_AFTER_MS + 50)
     }, function (e) {
       delete pop.quitting[pid]
-      pop.errors[pid] = (e && e.message) || 'Could not quit it'
+      pop.errors[pid] = (e && e.message) || '無法結束'
       popPaint()
     })
   }
@@ -852,7 +852,7 @@
     if (h.level !== 'risk' && h.level !== 'crit') return ''
     if (!prefs.alert) return ''
     var who = h.culprit ? h.culprit.app + ' ' + Fmt.memSize(h.culprit.mem) : h.cause
-    return '<div class="htoast" role="alert"><i class="hdot" style="--c:var(--danger)"></i><b>Memory almost full</b><span class="mut">' + esc(who) + '</span><a class="ib" data-htoastx title="Dismiss" tabindex="0">' + icon('x') + '</a></div>'
+    return '<div class="htoast" role="alert"><i class="hdot" style="--c:var(--danger)"></i><b>記憶體快滿了</b><span class="mut">' + esc(who) + '</span><a class="ib" data-htoastx title="關閉" tabindex="0">' + icon('x') + '</a></div>'
   }
 
   function quitCulprit() {
@@ -860,11 +860,11 @@
     if (!h || !h.culprit || !h.culprit.quittable || !api) return
     var c = h.culprit
     api.plugin.request('process.quit', { pid: c.pid, name: c.name, start: c.start, force: false }, { timeoutMs: 15000 }).then(function (r) {
-      view.hmsg = r && r.ok ? 'Quitting ' + c.app + '…' : (r && r.reason) || 'Could not quit ' + c.app
+      view.hmsg = r && r.ok ? '正在結束 ' + c.app + '…' : (r && r.reason) || '無法結束 ' + c.app
       view.hmsgAt = Date.now()
       render()
     }, function (e) {
-      view.hmsg = (e && e.message) || 'Could not quit ' + c.app
+      view.hmsg = (e && e.message) || '無法結束 ' + c.app
       view.hmsgAt = Date.now()
       render()
     })
@@ -883,19 +883,19 @@
 
   function stepper() {
     var fast = prefs.rate < RATE_FAST
-    return '<div class="stp push' + (fast ? ' fast' : '') + '" title="Refresh every ' + prefs.rate + 'ms' + (fast ? '. Fast refresh uses more CPU.' : '') + '">' +
-      '<a data-step="-1" tabindex="0" aria-label="Refresh faster">−</a><b class="num">' + prefs.rate + 'ms</b><a data-step="1" tabindex="0" aria-label="Refresh slower">+</a></div>'
+    return '<div class="stp push' + (fast ? ' fast' : '') + '" title="每 ' + prefs.rate + ' 毫秒重新整理' + (fast ? '。高頻率重新整理會佔用較多 CPU。' : '') + '">' +
+      '<a data-step="-1" tabindex="0" aria-label="重新整理更快">−</a><b class="num">' + prefs.rate + ' 毫秒</b><a data-step="1" tabindex="0" aria-label="重新整理更慢">+</a></div>'
   }
 
-  function rateLabel(ms) { return ms / 1000 + 's' }
+  function rateLabel(ms) { return ms / 1000 + ' 秒' }
   function ratePill() {
     var fast = prefs.rate < RATE_FAST
-    return '<a class="rate num' + (fast ? ' fast' : '') + '" data-rate tabindex="0" title="Refresh every ' + rateLabel(prefs.rate) + (fast ? '. Fast refresh uses more CPU.' : '') + '. Click to change." aria-label="Refresh every ' + rateLabel(prefs.rate) + '. Click to change.">' + rateLabel(prefs.rate) + '</a>'
+    return '<a class="rate num' + (fast ? ' fast' : '') + '" data-rate tabindex="0" title="每 ' + rateLabel(prefs.rate) + '重新整理' + (fast ? '。高頻率重新整理會佔用較多 CPU。' : '') + '。點擊可變更。" aria-label="每 ' + rateLabel(prefs.rate) + '重新整理。點擊可變更。">' + rateLabel(prefs.rate) + '</a>'
   }
 
   function critStepper() {
-    return '<div class="stp" title="Critical warning in the Orca footer at this memory use">' +
-      '<a data-crit="-1" tabindex="0" aria-label="Warn at a lower memory percent">−</a><b class="num">' + prefs.critAt + '%</b><a data-crit="1" tabindex="0" aria-label="Warn at a higher memory percent">+</a></div>'
+    return '<div class="stp" title="記憶體使用率達此值時，在 Orca 底部顯示危急警告">' +
+      '<a data-crit="-1" tabindex="0" aria-label="降低警告門檻">−</a><b class="num">' + prefs.critAt + '%</b><a data-crit="1" tabindex="0" aria-label="提高警告門檻">+</a></div>'
   }
 
   var CLEANUP_POLL_MS = 3000
@@ -904,16 +904,16 @@
   var cleanupSeq = 0
 
   function cleanupTip(c) {
-    if (c.kind === 'working') return 'Agent is checking ' + c.count + ' processes · click to open'
-    if (c.kind === 'review') return 'Agent has a kill list for you · click to review'
-    if (c.kind === 'quit') return 'Cleanup finished: ' + c.n + ' quit · click to open'
-    return 'Ask your agent to clean up stale processes'
+    if (c.kind === 'working') return '代理程式正在檢查 ' + c.count + ' 個處理程序 · 點擊開啟'
+    if (c.kind === 'review') return '代理程式提出了結束清單 · 點擊查看'
+    if (c.kind === 'quit') return '清理完成：已結束 ' + c.n + ' 個 · 點擊開啟'
+    return '請代理程式清理閒置的處理程序'
   }
 
   function cleanupText(c) {
-    if (c.kind === 'working') return 'Cleaning…'
-    if (c.kind === 'review') return c.n == null ? 'Review' : 'Review ' + c.n
-    if (c.kind === 'quit') return c.n + ' quit'
+    if (c.kind === 'working') return '清理中…'
+    if (c.kind === 'review') return c.n == null ? '查看' : '查看 ' + c.n
+    if (c.kind === 'quit') return '已結束 ' + c.n
     return ''
   }
 
@@ -955,7 +955,7 @@
   }
 
   function cleanupError(msg) {
-    view.cleanupErr = msg || 'Could not start a cleanup'
+    view.cleanupErr = msg || '無法開始清理'
     view.cleanupErrAt = Date.now()
     setTimeout(render, TOAST_MS + 50)
   }
@@ -991,7 +991,7 @@
   function cleanupToast() {
     if (!view.cleanupErr || Date.now() - view.cleanupErrAt > TOAST_MS) return ''
     var msg = esc(view.cleanupErr)
-    return '<div class="htoast" role="alert"><i class="hdot" style="--c:var(--danger)"></i><b class="cerr" title="' + msg + '">' + msg + '</b><a class="ib" data-cutoastx title="Dismiss" tabindex="0">' + icon('x') + '</a></div>'
+    return '<div class="htoast" role="alert"><i class="hdot" style="--c:var(--danger)"></i><b class="cerr" title="' + msg + '">' + msg + '</b><a class="ib" data-cutoastx title="關閉" tabindex="0">' + icon('x') + '</a></div>'
   }
 
   function focusKey() {
@@ -1027,14 +1027,14 @@
     var tabs = ''
     var body
     if (view.settings) {
-      top = '<div class="top"><b class="stitle">Settings</b><a class="ib on" data-gear title="Close settings" aria-label="Close settings" tabindex="0">' + icon('x') + '</a></div>'
+      top = '<div class="top"><b class="stitle">設定</b><a class="ib on" data-gear title="關閉設定" aria-label="關閉設定" tabindex="0">' + icon('x') + '</a></div>'
       body = settingsView()
     } else {
       var lv = data.health && data.sample ? data.health.level : 'ok'
-      top = (healthToast() || cleanupToast()) + '<div class="top lv-' + lv + '">' + healthStrip() + ratePill() + cleanupButton() + '<a class="ib" data-pause title="' + (view.paused ? 'Resume' : 'Pause') + '" tabindex="0">' + icon(view.paused ? 'play' : 'pause') +
-        '</a><a class="ib" data-gear title="Settings" tabindex="0">' + icon('gear') + '</a></div>'
+      top = (healthToast() || cleanupToast()) + '<div class="top lv-' + lv + '">' + healthStrip() + ratePill() + cleanupButton() + '<a class="ib" data-pause title="' + (view.paused ? '繼續' : '暫停') + '" tabindex="0">' + icon(view.paused ? 'play' : 'pause') +
+        '</a><a class="ib" data-gear title="設定" tabindex="0">' + icon('gear') + '</a></div>'
       if (!data.sample) {
-        body = '<div class="note">' + esc(view.error || (api ? 'Reading your system…' : 'Open this panel in Orca.')) + '</div>'
+        body = '<div class="note">' + esc(view.error || (api ? '正在讀取系統資訊…' : '請在 Orca 中開啟此面板。')) + '</div>'
       } else {
         var list = sections(layout)
         var keys = ['all', 'procs'].concat(list.map(function (s) { return s[0] }).filter(function (k) { return k !== 'procs' }))
@@ -1087,15 +1087,15 @@
   }
 
   function spanLabel(sec) {
-    if (sec < 90) return 'last ' + Math.round(sec) + 's'
-    if (sec < 5400) return 'last ' + Math.round(sec / 60) + ' min'
-    return 'last ' + (sec / 3600).toFixed(1).replace(/\.0$/, '') + ' h'
+    if (sec < 90) return '最近 ' + Math.round(sec) + ' 秒'
+    if (sec < 5400) return '最近 ' + Math.round(sec / 60) + ' 分鐘'
+    return '最近 ' + (sec / 3600).toFixed(1).replace(/\.0$/, '') + ' 小時'
   }
 
   function ago(sec) {
-    if (sec < 90) return '−' + Math.round(sec) + 's'
-    if (sec < 5400) return '−' + Math.round(sec / 60) + 'm'
-    return '−' + (sec / 3600).toFixed(1).replace(/\.0$/, '') + 'h'
+    if (sec < 90) return '−' + Math.round(sec) + '秒'
+    if (sec < 5400) return '−' + Math.round(sec / 60) + '分'
+    return '−' + (sec / 3600).toFixed(1).replace(/\.0$/, '') + '小時'
   }
 
   function liveSpan() { return Math.max(10, Math.min(HISTORY, Math.round(prefs.hist * 1000 / prefs.rate))) }
@@ -1104,7 +1104,7 @@
   function windowSec() { return data.windowed ? prefs.hist : liveSec() }
 
   function timeRow(sec) {
-    if (!prefs.clock) return '<div class="ctime"><span>' + ago(sec) + '</span><span>' + ago(sec / 2) + '</span><span>now</span></div>'
+    if (!prefs.clock) return '<div class="ctime"><span>' + ago(sec) + '</span><span>' + ago(sec / 2) + '</span><span>現在</span></div>'
     return '<div class="ctime abs">' + Fmt.clockTicks(sec, Date.now()).map(function (t) {
       var edge = t.frac < EDGE ? ' class="l"' : t.frac > 1 - EDGE ? ' class="r"' : ''
       return '<span' + edge + ' style="left:' + (t.frac * 100).toFixed(2) + '%">' + esc(t.label) + '</span>'
@@ -1200,7 +1200,7 @@
     if (src.indexOf('core') === 0) {
       var row = cv.closest('.cs')
       put(row && row.querySelector('.cp'), Fmt.pct(valueAt(src, back)))
-      put(root.querySelector('.cnote'), 'Cores · 0–100%' + dot)
+      put(root.querySelector('.cnote'), '核心 · 0–100%' + dot)
       return
     }
     var parts = scrubParts(src, back)
@@ -1297,12 +1297,12 @@
     view.menu = null
     if (!proc) { view.ask = null; return }
     api.plugin.request('process.quit', { pid: pid, name: proc.name, start: proc.start, force: !!force }, { timeoutMs: 15000 }).then(function (r) {
-      if (!r || !r.ok) return fail(pid, (r && r.reason) || 'Could not quit it')
+      if (!r || !r.ok) return fail(pid, (r && r.reason) || '無法結束')
       view.gone[pid] = Date.now()
       if (view.sel === pid) { view.sel = null; view.open = null }
       if (view.ask === pid) { view.ask = null; view.askMsg = ''; view.stuck = false }
       render()
-    }, function (e) { fail(pid, (e && e.message) || 'Could not quit it') })
+    }, function (e) { fail(pid, (e && e.message) || '無法結束') })
   }
 
   function writeClipboard(text) {
@@ -1341,15 +1341,15 @@
 
   function explain(p) {
     if (!p) return
-    say('Asking your agent about ' + p.name + '…')
+    say('正在詢問代理程式關於 ' + p.name + '…')
     var input = { pid: p.pid, name: p.name, cpu: p.cpu, mem: p.mem, user: p.user || null, threads: p.threads, start: p.start }
     api.plugin.request('process.explain', input, { timeoutMs: 15000 }).then(function (r) {
-      if (r && r.ok) return say('Sent to ' + r.title)
-      var why = (r && r.reason) || 'Could not reach your agent'
-      if (r && r.prompt) writeClipboard(r.prompt).then(function (ok) { say(why + (ok ? '; question copied' : '')) })
+      if (r && r.ok) return say('已傳送給 ' + r.title)
+      var why = (r && r.reason) || '無法聯絡代理程式'
+      if (r && r.prompt) writeClipboard(r.prompt).then(function (ok) { say(why + (ok ? '；已複製問題' : '')) })
       else say(why)
     }, function (e) {
-      say((e && e.message) || 'Could not reach your agent')
+      say((e && e.message) || '無法聯絡代理程式')
     })
   }
 

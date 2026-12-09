@@ -338,13 +338,13 @@ export function createSampler(options: SamplerOptions = {}) {
   }
 
   async function quit(pid: number, name: string, start: string | null, force = false): Promise<QuitResult> {
-    if (!Number.isInteger(pid) || pid <= 4 || pid === process.pid || pid === process.ppid) return { ok: false, reason: 'Not allowed' }
-    if (/^orca/i.test(name)) return { ok: false, reason: 'Quit Orca from its own menu' }
-    if (provider.protectedNames.test(name)) return { ok: false, reason: 'Protected system process' }
+    if (!Number.isInteger(pid) || pid <= 4 || pid === process.pid || pid === process.ppid) return { ok: false, reason: '不允許' }
+    if (/^orca/i.test(name)) return { ok: false, reason: '請從 Orca 自己的選單結束 Orca' }
+    if (provider.protectedNames.test(name)) return { ok: false, reason: '受保護的系統處理程序' }
     const current = await provider.identify(pid)
-    if (!current) return { ok: false, reason: 'Already gone' }
+    if (!current) return { ok: false, reason: '已不存在' }
     if (current.name !== name || (current.start || null) !== (start || null)) {
-      return { ok: false, reason: 'That process changed; try again' }
+      return { ok: false, reason: '該處理程序已變更，請再試一次' }
     }
     return provider.quit(pid, force)
   }

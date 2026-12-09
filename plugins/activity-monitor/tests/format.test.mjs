@@ -37,12 +37,12 @@ test('normalizing a series keeps empty bins empty', () => {
 })
 
 test('hover times read as how long ago, down to the second', () => {
-  assert.equal(F.agoLabel(0), 'now')
-  assert.equal(F.agoLabel(0.4), 'now')
-  assert.equal(F.agoLabel(23), '23s ago')
-  assert.equal(F.agoLabel(587), '9m 47s ago')
-  assert.equal(F.agoLabel(3600), '1h 0m ago')
-  assert.equal(F.agoLabel(8040), '2h 14m ago')
+  assert.equal(F.agoLabel(0), '現在')
+  assert.equal(F.agoLabel(0.4), '現在')
+  assert.equal(F.agoLabel(23), '23 秒前')
+  assert.equal(F.agoLabel(587), '9 分 47 秒前')
+  assert.equal(F.agoLabel(3600), '1 小時 0 分前')
+  assert.equal(F.agoLabel(8040), '2 小時 14 分前')
 })
 
 test('hover clock times show seconds inside the last hour and drop them beyond it', () => {

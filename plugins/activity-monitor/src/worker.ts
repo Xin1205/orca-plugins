@@ -15,8 +15,8 @@ const PULSE_MS = 3000
 const BADGE: Record<Level, { visible: boolean; text?: string; tone?: string }> = {
   ok: { visible: false },
   warn: { visible: false },
-  risk: { visible: true, text: 'Critical', tone: 'danger' },
-  crit: { visible: true, text: 'Critical', tone: 'danger' }
+  risk: { visible: true, text: '危急', tone: 'danger' },
+  crit: { visible: true, text: '危急', tone: 'danger' }
 }
 
 const TRACK_MS = 15000
@@ -35,7 +35,7 @@ type View = { state: PillState; count: number }
 type StartResult = ({ ok: true } & View) | { ok: false; reason: string }
 type Workspace = { id: string; name: string; path: string; branch: string | null; hostId: string | null }
 
-const DEFAULT_PREFS: Prefs = { record: true, focus: true, agent: 'claude', critAt: CRIT_AT }
+const DEFAULT_PREFS: Prefs = { record: false, focus: true, agent: 'claude', critAt: CRIT_AT }
 const REST: View = { state: { kind: 'rest' }, count: 0 }
 
 export const seams = { run: nodeDeps.run, sampler: () => createSampler(), startWaitMs: START_WAIT_MS }
@@ -159,7 +159,7 @@ export default function activate(orca: OrcaWorkerApi): void {
       { workspaces?: Workspace[] } | null,
       { branch?: string; displayName?: string } | null
     ]
-    if (!listed || !Array.isArray(listed.workspaces)) return { reason: 'Could not read your Orca workspaces' }
+    if (!listed || !Array.isArray(listed.workspaces)) return { reason: '無法讀取你的 Orca 工作區' }
     const local = listed.workspaces.filter((w) => w.hostId == null || w.hostId === 'local')
     if (context?.displayName) {
       const named = local.filter((w) => w.name === context.displayName)
@@ -168,7 +168,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     }
     const usable = local.find((w) => typeof w.path === 'string' && existsSync(w.path))
     if (usable) return { id: usable.id }
-    return { reason: listed.workspaces.length ? 'No Orca workspace on this computer' : 'Add a project to Orca first' }
+    return { reason: listed.workspaces.length ? '這台電腦上沒有 Orca 工作區' : '請先在 Orca 新增專案' }
   }
 
   async function collectSuspects(excludePids: number[]): Promise<CleanupSuspect[]> {
@@ -237,28 +237,28 @@ export default function activate(orca: OrcaWorkerApi): void {
     const prompt = buildCleanupPrompt(suspects, process.platform)
     let terminalId: string
     try {
-      if (!host || !host.call) return { ok: false, reason: 'This Orca cannot start agents' }
+      if (!host || !host.call) return { ok: false, reason: '這個版本的 Orca 無法啟動代理程式' }
       const launched = (await host.call('agent.launch', { workspaceId, agent: prefs.agent })) as { terminalId?: string } | null
-      if (!launched?.terminalId) return { ok: false, reason: 'Could not start your agent' }
+      if (!launched?.terminalId) return { ok: false, reason: '無法啟動你的代理程式' }
       terminalId = launched.terminalId
     } catch (error: unknown) {
       const code = (error as { code?: string } | null)?.code
       if (log) log('agent.launch failed: ' + (error instanceof Error ? error.message : String(error)))
       return {
         ok: false,
-        reason: code === 'capability_denied' || code === 'consent_required' ? 'Allow agent access for Activity Monitor in Orca plugin settings' : 'Could not start your agent'
+        reason: code === 'capability_denied' || code === 'consent_required' ? '請在 Orca 外掛設定中允許 Activity Monitor 存取代理程式' : '無法啟動你的代理程式'
       }
     }
     const s: Session = { terminalId, suspects, startedAt: Date.now(), sentAt: Infinity, agent: null, gone: 0, quitAt: null }
     session = s
-    if (!(await firstStatus(terminalId))) return { ok: false, reason: 'Your agent did not start' }
+    if (!(await firstStatus(terminalId))) return { ok: false, reason: '你的代理程式未能啟動' }
     s.agent = null
     const sent = await sendPrompt(terminalId, prompt)
     s.sentAt = Date.now()
     if (prefs.focus) focus(terminalId)
     if (!sent) {
       s.agent = statuses.get(terminalId) ?? null
-      return { ok: false, reason: 'Your agent did not take the cleanup prompt' }
+      return { ok: false, reason: '你的代理程式未接收清理提示' }
     }
     return { ok: true, state: { kind: 'working' }, count: suspects.length }
   }
@@ -275,7 +275,7 @@ export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('cleanup.open', async () => {
     const current = await view()
     const s = session
-    if (!s) return { ok: false, reason: 'No cleanup is running', ...current }
+    if (!s) return { ok: false, reason: '目前沒有進行中的清理', ...current }
     focus(s.terminalId)
     if (current.state.kind === 'quit') {
       session = null
@@ -316,21 +316,21 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('process.explain', async (input) => {
     const raw = (input ?? {}) as ExplainInput
-    if (!host || !host.call) return { ok: false, reason: 'This Orca cannot send to agents' }
+    if (!host || !host.call) return { ok: false, reason: '這個版本的 Orca 無法傳送訊息給代理程式' }
     const prompt = buildPrompt({ ...raw, platform: process.platform }, await processPath(Number(raw.pid)))
-    if (!prompt) return { ok: false, reason: 'That process is gone' }
+    if (!prompt) return { ok: false, reason: '該處理程序已不存在' }
     try {
       const listed = (await host.call('agents.list', {})) as { agents?: AgentRow[] } | null
       const pick = pickAgent(listed?.agents ?? [])
       if (!pick.ok) return { ok: false, reason: pick.reason, prompt }
       const sent = (await host.call('terminal.sendText', { terminalId: pick.terminalId, text: prompt, enter: true })) as { accepted?: boolean } | null
-      if (!sent?.accepted) return { ok: false, reason: 'Your agent did not take the question', prompt }
+      if (!sent?.accepted) return { ok: false, reason: '你的代理程式未接收這個問題', prompt }
       return { ok: true, title: pick.title }
     } catch (error: unknown) {
       const code = (error as { code?: string } | null)?.code
       if (log) log('process.explain failed: ' + (error instanceof Error ? error.message : String(error)))
       const reason = code === 'capability_denied' || code === 'consent_required'
-        ? 'Allow agent access for Activity Monitor in Orca plugin settings'
+        ? '請在 Orca 外掛設定中允許 Activity Monitor 存取代理程式'
         : 'Could not reach your agent'
       return { ok: false, reason, prompt }
     }
