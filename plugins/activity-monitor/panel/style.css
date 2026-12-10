@@ -337,3 +337,14 @@ body {
 .top .cu { height: 24px; }
 @container top (max-width: 280px) { .top .cu { width: 26px; height: 26px; } }
 .top.slim .cu { width: 26px; height: 26px; }
+
+/* 能按的一律看得出是按鈕（筑馨 2026-12-10）：有框、有底、圓角、滑過變色、手指游標。 */
+.panel .ib { border: 1px solid var(--border); background: var(--track); color: var(--fg); cursor: pointer; width: 22px; height: 22px; }
+.panel .ib:hover, .panel .ib.on { background: var(--accent); border-color: color-mix(in srgb, var(--fg) 30%, var(--border)); }
+.panel .tool:not(.off), .panel .stp a, .panel .hb, .panel .pq, .panel .menu a, .panel .ask .btn { cursor: pointer; }
+.panel .ask .btn { background: var(--track); color: var(--fg); padding: 2px 10px; border-radius: 5px; }
+.panel .ask .btn:hover { background: var(--accent); border-color: color-mix(in srgb, var(--fg) 30%, var(--border)); }
+.panel .sreset, .panel a.loadmore { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--track); color: var(--fg); transition: background-color .15s ease; }
+.panel a.loadmore { align-self: center; margin: 4px auto; }
+.panel .sreset:hover, .panel a.loadmore:hover { background: var(--accent); border-color: color-mix(in srgb, var(--fg) 30%, var(--border)); color: var(--fg); }
+.ptab th a[data-sort] { cursor: pointer; text-decoration: underline dotted color-mix(in srgb, var(--muted) 60%, transparent); text-underline-offset: 3px; }
