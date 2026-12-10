@@ -18,6 +18,55 @@
       ],
       "releases": [
         {
+          "version": "1.3.2",
+          "commit": "59fc458a69dec446f0bac3b0331b35bb466670c1",
+          "contentHash": "1fbc6ce4a1017e09f4ae6264c4dfae8034d77ada9d9fc7cb506da4c9410a4ee3",
+          "execution": "trusted-worker",
+          "minimumOrca": "1.4.248",
+          "name": "Activity Monitor",
+          "contributes": [
+            {
+              "kind": "panels",
+              "name": "活動監視器"
+            },
+            {
+              "kind": "events",
+              "name": "agent.status.changed"
+            },
+            {
+              "kind": "statusBarItems",
+              "name": "危急"
+            }
+          ],
+          "capabilities": [
+            "notifications:show",
+            "agent:read",
+            "terminal:send",
+            "workspace:read",
+            "agent:launch",
+            "terminal:read",
+            "storage:own"
+          ],
+          "images": {
+            "cover": {
+              "path": "plugins/activity-monitor/media/cover.png",
+              "alt": "Activity Monitor with live CPU, memory, network, disk, GPU and watts graphs, and a red Critical strip offering to quit iPhone Mirroring",
+              "sha256": "1bdac37d29132ac598921db15c0f48796318987d826d936d80509299856724ef",
+              "width": 1600,
+              "height": 1000
+            },
+            "screenshots": [
+              {
+                "path": "plugins/activity-monitor/media/screens.png",
+                "alt": "The All tab with CPU, memory, network, disk, GPU and watts tiles, the CPU tab with a graph per core, and the Processes tab sorted by CPU",
+                "sha256": "1681991728ded627cd9a6c5d5bc24f52b499e86a7bd2219317e259384d89db57",
+                "width": 1600,
+                "height": 1000
+              }
+            ]
+          }
+        },
+        {
           "version": "1.3.1",
           "commit": "969b701424d66a2acabb26aec356ec9cd9a8cfca",
           "contentHash": "f27a4bc3aab0e8ea2504a435d324c4701181f12b40caf0a1fb2cd3587e2e9e6d",
