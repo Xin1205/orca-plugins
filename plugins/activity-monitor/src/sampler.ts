@@ -58,6 +58,7 @@ export type Sample = {
     readOpsRate: number | null
     writeOpsRate: number | null
   } | null
+  disks: { name: string; path: string; used: number; free: number; total: number }[] | null
   gpu: { utilization: number; model: string } | null
   note: string | null
   split: { user: number; system: number; idle: number } | null
@@ -141,6 +142,19 @@ export function createSampler(options: SamplerOptions = {}) {
   const wattsLog: { at: number; watts: number }[] = []
   const details = background<Details>(() => provider.details(energy, sockets), () => Math.max(provider.detailsEvery, interval * 0.9))
 
+  async function drives(): Promise<Sample['disks']> {
+    if (!provider.drives) return null
+    const list = await provider.drives().catch(() => null)
+    if (!list || !list.length) return null
+    const sizes = await Promise.all(list.map((d) => space(d.path)))
+    const out = list.flatMap((d, i) => {
+      const fs = sizes[i]
+      if (!fs || !fs.blocks) return []
+      return [{ name: d.name, path: d.path, total: fs.blocks * fs.bsize, used: Math.max(0, fs.blocks - fs.bfree) * fs.bsize, free: fs.bavail * fs.bsize }]
+    })
+    return out.length ? out : null
+  }
+
   async function take(): Promise<Sample> {
     if (!cores) {
       const [info, n] = await Promise.all([provider.info(), provider.note()])
@@ -153,7 +167,7 @@ export function createSampler(options: SamplerOptions = {}) {
     }
     const at = Date.now()
     const now = cpus()
-    const [raw, fs] = await Promise.all([provider.read(), space(provider.diskPath)])
+    const [raw, fs, disks] = await Promise.all([provider.read(), space(provider.diskPath), drives()])
     const seconds = (at - previous.at) / 1000
     const all = coreLoads(previous.cpus, now, provider.countIrq)
     const loads = cores.map((core) => all[core.index] ?? 0)
@@ -204,7 +218,7 @@ export function createSampler(options: SamplerOptions = {}) {
     wattsSeen = power
     while (wattsLog.length && wattsLog[0].at <= clock() - WATTS_MS) wattsLog.shift()
     const sample: Sample = {
-      seq, at, cores, loads, total, memory: raw.memory, swap: raw.swap, swapTotal: raw.swapTotal ?? null, pressure: raw.pressure, net, disk, gpu: raw.gpu, note,
+      seq, at, cores, loads, total, memory: raw.memory, swap: raw.swap, swapTotal: raw.swapTotal ?? null, pressure: raw.pressure, net, disk, disks, gpu: raw.gpu, note,
       split, counts: { procs: null, threads: null }, battery: raw.battery ?? null,
       power: power ? { ...power, trail: wattsLog.map((w) => w.watts), trailAgo: wattsLog.map((w) => Math.round((clock() - w.at) / 1000)) } : null
     }

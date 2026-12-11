@@ -1,10 +1,11 @@
 import path from 'node:path'
 import { cpuPercents, parseWindowsNetstat, parseWindowsProcs, type Proc } from './parse.ts'
 import { background, osMemory, type Deps, type Provider } from './deps.ts'
-import { parseCimProcs, parseWindowsBattery, parseWindowsPackets } from './details.ts'
+import { driveLabel, parseCimProcs, parseWindowsBattery, parseWindowsDrives, parseWindowsPackets } from './details.ts'
 
 const SELECT = "Select-Object Id,ProcessName,CPU,WorkingSet64,@{n='Start';e={if ($_.StartTime) { $_.StartTime.Ticks }}},@{n='Threads';e={$_.Threads.Count}} | ConvertTo-Csv -NoTypeInformation"
 const CIM = 'Get-CimInstance Win32_Process | Select-Object ProcessId,ThreadCount,ReadTransferCount,WriteTransferCount | ConvertTo-Csv -NoTypeInformation'
+const DRIVES = "Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | Select-Object DeviceID | ConvertTo-Csv -NoTypeInformation"
 const BATTERY = 'Get-CimInstance Win32_Battery | Select-Object EstimatedChargeRemaining,BatteryStatus | ConvertTo-Csv -NoTypeInformation'
 
 export function powershellPath(env: Record<string, string | undefined>): string {
@@ -12,7 +13,7 @@ export function powershellPath(env: Record<string, string | undefined>): string 
 }
 
 export function createWindows(d: Deps, env: Record<string, string | undefined> = process.env): Provider {
-  const drive = env.SystemDrive || 'C:'
+  const drive = (env.SystemDrive || 'C:').toUpperCase()
   const shell = powershellPath(env)
   let previous = new Map<number, number | null>()
   let previousAt = 0
@@ -21,10 +22,17 @@ export function createWindows(d: Deps, env: Record<string, string | undefined> =
     return d.run(shell, ['-NoProfile', '-NonInteractive', '-Command', "$ErrorActionPreference='SilentlyContinue'; " + script])
   }
   const battery = background(async () => parseWindowsBattery((await powershell(BATTERY)) ?? ''), () => 30000)
+  const fixed = background(async () => {
+    const list = parseWindowsDrives((await powershell(DRIVES)) ?? '', drive)
+    return list.length ? list : null
+  }, () => 60000)
 
   return {
     diskPath: drive + '\\',
-    diskName: 'Drive ' + drive,
+    diskName: driveLabel(drive),
+    async drives() {
+      return (await fixed.ready()) ?? [{ path: drive + '\\', name: driveLabel(drive) }]
+    },
     countIrq: false,
     procEvery: 3000,
     detailsEvery: 6000,
