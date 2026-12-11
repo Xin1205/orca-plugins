@@ -32,9 +32,12 @@ export type Details = { rows: Map<number, Extra>; procs: number | null; threads:
 export type Identity = { name: string; start: string | null }
 export type QuitResult = { ok: boolean; reason?: string }
 
+export type Drive = { path: string; name: string }
+
 export type Provider = {
   diskPath: string
   diskName: string
+  drives?(): Promise<Drive[]>
   countIrq: boolean
   procEvery: number
   protectedNames: RegExp

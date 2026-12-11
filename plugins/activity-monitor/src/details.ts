@@ -215,6 +215,20 @@ export function parseCimProcs(csv: string): Map<number, Extra> {
   return out
 }
 
+export function driveLabel(letter: string): string {
+  return letter.replace(/:$/, '').toUpperCase() + ' 槽'
+}
+
+export function parseWindowsDrives(csv: string, system: string): { path: string; name: string }[] {
+  const { head, rows } = csvRows(csv)
+  const i = head.indexOf('DeviceID')
+  if (i < 0) return []
+  const sys = system.toUpperCase()
+  const letters = [...new Set(rows.map((r) => String(r[i] ?? '').trim().toUpperCase()).filter((v) => /^[A-Z]:$/.test(v)))]
+  letters.sort((a, b) => (a === sys ? -1 : b === sys ? 1 : a.localeCompare(b)))
+  return letters.map((l) => ({ path: l + '\\', name: driveLabel(l) }))
+}
+
 const WIN_BATTERY: Record<string, string> = { '1': 'discharging', '2': 'on AC', '3': 'charged', '4': 'low', '5': 'critical', '6': 'charging', '7': 'charging', '8': 'charging', '9': 'charging', '11': 'partially charged' }
 
 export function parseWindowsBattery(csv: string): Battery | null {

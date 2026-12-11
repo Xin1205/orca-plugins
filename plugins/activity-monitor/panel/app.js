@@ -369,6 +369,9 @@
     ]) + cap('↓ 下載', Fmt.rate(n.down), 'down') + graph(layout, 'down', 'down', 2, null, true) + cap('↑ 上傳', Fmt.rate(n.up), 'up') + graph(layout, 'up', 'up', 2)
   }
 
+  function diskList(s) { return s.disks && s.disks.length > 1 ? s.disks : null }
+  function moreDisks(s) { var l = diskList(s); return l ? ' · 另 ' + (l.length - 1) + ' 顆' : '' }
+
   function diskBody(layout) {
     var d = data.sample.disk
     var io = d.read !== null || d.write !== null || data.dr.some(function (v) { return v > 0 })
@@ -381,7 +384,13 @@
       chip('已讀取', some(d.readBytes, Fmt.bytes)),
       chip('已寫入', some(d.writeBytes, Fmt.bytes)),
       chip('操作數', d.readOps === null ? null : Fmt.count(d.readOps) + ' / ' + Fmt.count(d.writeOps))
-    ]) + meter(f * 100, tone('disk', f))
+    ])
+    var list = diskList(data.sample)
+    if (list) html += list.map(function (x) {
+      var g = x.total ? x.used / x.total : 0
+      return cap(esc(x.name) + ' · ' + Fmt.diskSize(x.free) + ' 可用', Fmt.diskSize(x.used) + ' / ' + Fmt.diskSize(x.total)) + meter(g * 100, tone('disk', g))
+    }).join('')
+    else html += meter(f * 100, tone('disk', f))
     if (io) html += cap('讀取', Fmt.rate(d.read), 'dr') + graph(layout, 'dr', 'disk', 2, null, true) + cap('寫入', Fmt.rate(d.write), 'dw') + graph(layout, 'dw', 'dw', 2)
     return html
   }
@@ -536,7 +545,7 @@
     ]
     if (s.net) list.push(['net', '↓ ' + Fmt.rate(s.net.down) + '  ↑ ' + Fmt.rate(s.net.up), function () { return netBody(layout) }])
     else if (view.seen.net) list.push(['net', '–', missing])
-    if (s.disk) list.push(['disk', Fmt.diskSize(s.disk.used) + ' / ' + Fmt.diskSize(s.disk.total), function () { return diskBody(layout) }])
+    if (s.disk) list.push(['disk', Fmt.diskSize(s.disk.used) + ' / ' + Fmt.diskSize(s.disk.total) + moreDisks(s), function () { return diskBody(layout) }])
     else if (view.seen.disk) list.push(['disk', '–', missing])
     if (s.gpu) list.push(['gpu', Fmt.pct(s.gpu.utilization), function () { return gpuBody(layout) }])
     else if (view.seen.gpu) list.push(['gpu', '–', missing])
@@ -560,7 +569,11 @@
       var d = s.disk
       if (d.read !== null || d.write !== null || data.dr.some(function (v) { return v > 0 })) return one('dr', 'disk') + one('dw', 'dw')
       var u = d.total ? d.used / d.total : 0
-      return meter(u * 100, tone('disk', u)) + '<div class="grow tnote mut">' + Fmt.diskSize(d.free) + ' free</div>'
+      var many = diskList(s)
+      var note = many
+        ? many.slice(0, 2).map(function (x) { return esc(x.name) + ' ' + Fmt.diskSize(x.free) + ' 可用' }).join(' · ') + (many.length > 2 ? ' · 另 ' + (many.length - 2) + ' 顆' : '')
+        : Fmt.diskSize(d.free) + ' 可用'
+      return meter(u * 100, tone('disk', u)) + '<div class="grow tnote mut">' + note + '</div>'
     }
     if (key === 'gpu') return one('gpu', 'gpu')
     if (key === 'energy') {
@@ -590,7 +603,7 @@
     if (key === 'net' && x.net) return ['↓' + short(x.net.down), ' ↑' + short(x.net.up)]
     if (key === 'disk' && x.disk) {
       if (x.disk.read !== null || x.disk.write !== null) return ['R ' + short(x.disk.read), ' W ' + short(x.disk.write)]
-      return [Fmt.diskSize(x.disk.used), ' / ' + Fmt.diskSize(x.disk.total)]
+      return [Fmt.diskSize(x.disk.used), ' / ' + Fmt.diskSize(x.disk.total) + moreDisks(x)]
     }
     if (key === 'gpu' && x.gpu) return [Fmt.pct(x.gpu.utilization), '']
     if (key === 'energy') {
